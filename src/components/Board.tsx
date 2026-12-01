@@ -140,12 +140,12 @@ function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host, flash }: Card
       aria-label={p.name}
     >
       <div className="flex items-center gap-3">
-        <div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF4FC] text-sm font-bold text-[#2B79B5]">
+        <div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF4FC] text-[14px] font-bold text-[#2B79B5]">
           {initials(p.name)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold">{p.name}</p>
-          <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_CLS[p.status]}`}>
+          <p className="break-words text-[length:var(--fs-card)] font-semibold">{p.name}</p>
+          <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[14px] font-semibold ${STATUS_CLS[p.status]}`}>
             <Icon className="size-3" aria-hidden="true" />
             {statusText}
           </span>
@@ -154,7 +154,7 @@ function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host, flash }: Card
       </div>
 
       {p.lines.length > 0 && (
-        <ul className="space-y-1 text-sm text-[#5B6B80]">
+        <ul className="space-y-1 text-[16px] text-[#5B6B80]">
           {p.lines.map((l, i) => {
             const drink = findDrink(l.drinkId);
             const extras = l.addonIds.map((id) => findAddon(id)?.label).filter(Boolean);
@@ -171,9 +171,9 @@ function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host, flash }: Card
         </ul>
       )}
 
-      <div className="mt-auto flex items-center justify-between border-t border-[#b9c4d1]/60 pt-2 text-sm">
+      <div className="mt-auto flex items-center justify-between border-t border-[#b9c4d1]/60 pt-2 text-[14px]">
         <span className="text-[#5B6B80]">{hasOrder && p.updatedAt ? t('lastEdited', { time: time(p.updatedAt) }) : ''}</span>
-        <span className="font-bold tabular-nums">{formatVND(p.subtotal)}</span>
+        <span className="text-[18px] font-bold tabular-nums">{formatVND(p.subtotal)}</span>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -206,14 +206,14 @@ export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host,
   return (
     <div className="space-y-4">
       <div className="rounded-[28px] bg-gradient-to-br from-[#214A75] to-[#3A78B5] p-5 text-white shadow-[0_16px_36px_rgba(33,74,117,0.3)]">
-        <p className="text-sm font-semibold opacity-90">{t('grandTotal')}</p>
-        <p className="text-3xl font-extrabold tabular-nums sm:text-4xl" aria-live="polite">
+        <p className="text-[14px] font-semibold opacity-90">{t('grandTotal')}</p>
+        <p className="text-[length:var(--fs-big)] font-extrabold tabular-nums sm:text-[length:var(--fs-big)]" aria-live="polite">
           <CountUp value={round.total} format={formatVND} />
         </p>
         <p className="mt-1 font-semibold" aria-live="polite">{t('submittedCount', { count: round.submitted })}</p>
       </div>
 
-      <div className="grid gap-3 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-3 min-[1680px]:grid-cols-4 min-[1920px]:grid-cols-5">
+      <div className="grid gap-3 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-3 min-[2160px]:grid-cols-4">
         {round.people.map((p) => (
           <PersonCard
             key={p.name}

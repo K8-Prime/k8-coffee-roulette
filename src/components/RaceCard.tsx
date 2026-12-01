@@ -171,8 +171,8 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
             <Flag className="size-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xl font-extrabold tracking-tight">{t('raceTitleA')} <span className="text-[#2B79B5]">{t('raceTitleB')}</span></p>
-            <p className="text-sm text-[#5B6B80]" aria-live="polite">{statusLine}</p>
+            <p className="text-[length:var(--fs-title)] font-extrabold tracking-tight">{t('raceTitleA')} <span className="text-[#2B79B5]">{t('raceTitleB')}</span></p>
+            <p className="text-[14px] text-[#5B6B80]" aria-live="polite">{statusLine}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +203,7 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('optsAria')}>
         {chip(t('optNoDrink'), options.excludeNoDrink, { excludeNoDrink: !options.excludeNoDrink, excludeLastPayers: options.excludeLastPayers })}
         {chip(t('optLastPayers'), options.excludeLastPayers, { excludeNoDrink: options.excludeNoDrink, excludeLastPayers: !options.excludeLastPayers })}
-        <span className="text-xs text-[#5B6B80]">
+        <span className="text-[14px] text-[#5B6B80]">
           {optionsLocked ? t('optLocked') : onSetOptions ? t('optHostHint') : ''}
           {!race && options.excludeLastPayers && !round.previousPayers ? ` ${t('optNoEarlier')}` : ''}
         </span>
@@ -225,16 +225,16 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
           <div className="grid grid-cols-2 gap-3">
             {race.script.lanes.slice(0, 2).map((lane, i) => (
               <div key={lane.name} className="space-y-1 rounded-[24px] bg-[#15283D] p-4 text-center text-white shadow-[0_12px_28px_rgba(21,40,61,0.25)]">
-                <p className="text-sm text-white/80">{i === 0 ? t('first') : t('second')}</p>
+                <p className="text-[14px] text-white/80">{i === 0 ? t('first') : t('second')}</p>
                 <div className="flex justify-center">
                   <ChibiHead name={lane.name} expression="crying" accent={carColorFor(lane.name)} size={64} />
                 </div>
                 <div className="flex justify-center">
                   <CarIcon color={carColorFor(lane.name)} number={numbers.get(lane.name) ?? 0} size={44} />
                 </div>
-                <p className="font-bold">{lane.name}</p>
-                <span className="inline-block rounded-full bg-[#E8A33D] px-2.5 py-0.5 text-xs font-extrabold text-[#3B2A0B]">{t('pays')}</span>
-                <p className="text-lg font-extrabold tabular-nums">
+                <p className="text-[18px] font-bold">{lane.name}</p>
+                <span className="inline-block rounded-full bg-[#E8A33D] px-2.5 py-0.5 text-[14px] font-extrabold text-[#3B2A0B]">{t('pays')}</span>
+                <p className="text-[length:var(--fs-big)] font-extrabold tabular-nums">
                   {formatVND(i === 0 ? round.bill.payer1 : round.bill.payer2)}
                 </p>
               </div>
@@ -242,20 +242,20 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
           </div>
 
           <Card text className="p-3 sm:p-4">
-            <h3 className="mb-2 text-sm font-bold text-[#22344A]">{t('finalRanking')}</h3>
-            <ol className="space-y-1">
+            <h3 className="mb-2 text-[14px] font-bold text-[#22344A]">{t('finalRanking')}</h3>
+            <ol className="space-y-1 text-[17px]">
               {finishedRanking.map((lane, rank) => (
-                <motion.li key={lane.name} layout={!reduce} className="flex items-center gap-2 text-sm">
+                <motion.li key={lane.name} layout={!reduce} className="flex items-center gap-2">
                   <span className="w-6 tabular-nums text-[#5B6B80]">{rank + 1}.</span>
                   <ChibiHead name={lane.name} expression={payers.includes(lane.name) ? 'crying' : 'happy'} accent={carColorFor(lane.name)} size={30} />
                   <CarIcon color={carColorFor(lane.name)} number={numbers.get(lane.name) ?? 0} size={28} />
-                  <span className="min-w-0 flex-1 truncate font-semibold">{lane.name}</span>
-                  {rank < 2 && <span className="rounded-full bg-[#E8A33D] px-2 py-0.5 text-xs font-extrabold text-[#3B2A0B]">{t('pays')}</span>}
+                  <span className="min-w-0 flex-1 break-words font-semibold">{lane.name}</span>
+                  {rank < 2 && <span className="rounded-full bg-[#E8A33D] px-2 py-0.5 text-[14px] font-extrabold text-[#3B2A0B]">{t('pays')}</span>}
                 </motion.li>
               ))}
             </ol>
             {excluded.length > 0 && (
-              <ul className="mt-3 space-y-1 border-t border-[#b9c4d1]/60 pt-3 text-sm text-[#5B6B80]">
+              <ul className="mt-3 space-y-1 border-t border-[#b9c4d1]/60 pt-3 text-[14px] text-[#5B6B80]">
                 {excluded.map((e) => (
                   <li key={e.name}>
                     {e.name}: {e.reason === 'no_drink' ? t('notRacingNoDrink') : t('notRacingPaid')}
@@ -271,7 +271,7 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
       {toast && createPortal(
         <div
           role="status"
-          className="glass-bar fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold"
+          className="glass-bar fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-3 text-[14px] font-semibold"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}
         >
           <span>{t('raceStarted')}</span>

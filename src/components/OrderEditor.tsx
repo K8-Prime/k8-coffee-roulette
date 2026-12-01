@@ -28,7 +28,7 @@ interface Props {
 }
 
 const chipBase =
-  'min-h-[44px] rounded-2xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#66AEDC]';
+  'min-h-[44px] rounded-2xl border px-3 text-[15px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#66AEDC]';
 const chipOff = 'border-[#b9c4d1]/60 bg-white text-[#22344A] hover:bg-[#EAF4FC]';
 const chipOn = 'border-transparent bg-[#15283D] text-white';
 
@@ -132,7 +132,7 @@ export default function OrderEditor({
 
   const renderAddonGroup = (title: string, items: Addon[]) => (
     <div>
-      <p className="mb-1 text-sm font-semibold text-[#22344A]">{title}</p>
+      <p className="mb-1 text-[14px] font-semibold text-[#22344A]">{title}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((a) => {
           const on = addonIds.includes(a.id);
@@ -166,8 +166,8 @@ export default function OrderEditor({
           return (
             <div key={`${l.drinkId}-${i}`} className="flex items-start gap-2 rounded-2xl bg-[#EAF4FC] p-3">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{l.quantity}× {lineSummary(l, t('tumblerTag'))}</p>
-                <p className="text-sm text-[#5B6B80]">{formatVND(price)}</p>
+                <p className="text-[16px] font-semibold">{l.quantity}× {lineSummary(l, t('tumblerTag'))}</p>
+                <p className="text-[14px] text-[#5B6B80]">{formatVND(price)}</p>
               </div>
               <button className="btn min-h-[44px] min-w-[44px] px-2" disabled={disabled} aria-label={t('editDrinkAria')} onClick={() => editLine(i)}>
                 <Pencil className="size-4" aria-hidden="true" />
@@ -204,7 +204,7 @@ export default function OrderEditor({
                 onClick={() => pickDrink(d.id)}
               >
                 <span>{d.name}</span>
-                <span className="shrink-0 text-xs opacity-90">
+                <span className="shrink-0 text-[15px] opacity-90">
                   {t('fromPrice', { price: formatVND(Math.min(...Object.values(d.sizes).filter((x): x is number => x !== undefined))) })}
                 </span>
               </button>
@@ -213,7 +213,7 @@ export default function OrderEditor({
 
           {drink && (
             <div>
-              <p className="mb-1 text-sm font-semibold">{t('sizeLabel')}</p>
+              <p className="mb-1 text-[14px] font-semibold">{t('sizeLabel')}</p>
               <div className="flex flex-wrap gap-2">
                 {(Object.keys(drink.sizes) as SizeKey[]).map((s) => {
                   const p = basePrice(drink.id, s, overrides) ?? 0;
@@ -229,7 +229,7 @@ export default function OrderEditor({
 
           {drink && size && (
             <div className="space-y-3">
-              <p className="text-sm font-semibold">{t('customize')}</p>
+              <p className="text-[14px] font-semibold">{t('customize')}</p>
               {renderAddonGroup(t('milk'), milkAddons)}
               {renderAddonGroup(t('sweetness'), sweetAddons)}
               {renderAddonGroup(t('shotsSyrups'), otherAddons)}
@@ -247,12 +247,12 @@ export default function OrderEditor({
                 <button type="button" className="btn min-h-[44px] min-w-[44px]" aria-label={t('decreaseQty')} disabled={qty <= 1} onClick={() => setQty((q) => q - 1)}>
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
-                <span className="w-8 text-center text-lg font-bold" aria-live="polite">{qty}</span>
+                <span className="w-8 text-center text-[18px] font-bold" aria-live="polite">{qty}</span>
                 <button type="button" className="btn min-h-[44px] min-w-[44px]" aria-label={t('increaseQty')} disabled={qty >= MAX_QTY_UI} onClick={() => setQty((q) => q + 1)}>
                   <Plus className="size-4" aria-hidden="true" />
                 </button>
               </div>
-              <p className="text-lg font-bold" aria-live="polite">{preview !== null ? formatVND(preview) : ''}</p>
+              <p className="text-[18px] font-bold" aria-live="polite">{preview !== null ? formatVND(preview) : ''}</p>
             </div>
           )}
 
@@ -278,7 +278,7 @@ export default function OrderEditor({
 
       <button
         type="button"
-        className="btn btn-primary min-h-[48px] w-full text-base"
+        className="btn btn-primary min-h-[48px] w-full text-[16px]"
         disabled={!canSubmit || !!done}
         aria-busy={busy}
         onClick={() => onSubmit(lines, noDrink)}
@@ -288,7 +288,7 @@ export default function OrderEditor({
         {busy && !done ? t('saving') : submitLabel}
       </button>
       {!canSubmit && !disabled && !busy && (
-        <p className="text-center text-sm text-[#5B6B80]">{t('needDrinkHint')}</p>
+        <p className="text-center text-[14px] text-[#5B6B80]">{t('needDrinkHint')}</p>
       )}
     </div>
   );

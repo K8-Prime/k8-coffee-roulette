@@ -81,8 +81,8 @@ export default function OrderDrawer({ state, person, deviceId, onSaved, onClose,
     <Drawer title={t('orderFor', { name: person })} onClose={onClose}>
       <div className="space-y-4">
         <div className="flex items-baseline justify-between gap-2 rounded-2xl bg-[#EAF4FC] px-4 py-3">
-          <span className="text-sm font-semibold text-[#5B6B80]">{t('subtotal')}</span>
-          <span className="text-xl font-extrabold tabular-nums"><CountUp value={current.subtotal} format={formatVND} /></span>
+          <span className="text-[14px] font-semibold text-[#5B6B80]">{t('subtotal')}</span>
+          <span className="text-[length:var(--fs-card)] font-extrabold tabular-nums"><CountUp value={current.subtotal} format={formatVND} /></span>
         </div>
 
         {!editable && <p className="font-semibold text-[#5B6B80]">{t('lockedNote')}</p>}
@@ -101,7 +101,7 @@ export default function OrderDrawer({ state, person, deviceId, onSaved, onClose,
           preselect={preselect}
         />
         {!done && (
-          <p className="text-center text-sm text-[#5B6B80]" aria-live="polite">
+          <p className="text-center text-[14px] text-[#5B6B80]" aria-live="polite">
             {dirty ? t('unsavedChanges') : current.status === 'waiting' ? t('notSubmittedYet') : ''}
           </p>
         )}

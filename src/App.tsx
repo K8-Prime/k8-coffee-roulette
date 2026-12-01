@@ -48,7 +48,7 @@ function SectionTitle({ a, b, id }: { a: string; b: string; id?: string }) {
   return (
     <motion.h2
       id={id}
-      className="mb-3 text-2xl font-extrabold tracking-tight"
+      className="mb-3 text-[length:var(--fs-title)] font-extrabold tracking-tight"
       initial={reduce ? false : { opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.6 }}
@@ -241,10 +241,10 @@ export default function App() {
             <Coffee className="size-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+            <h1 className="text-[length:var(--fs-app)] font-extrabold tracking-tight">
               {t('titleK8')} <span className="text-[#2B79B5]">{t('titleCoffee')}</span> {t('titleRoulette')}
             </h1>
-            {round && <p className="truncate text-sm text-[#5B6B80]">{round.title}</p>}
+            {round && <p className="truncate text-[14px] text-[#5B6B80]">{round.title}</p>}
           </div>
           <div role="tablist" aria-label={t('tabRun')} className="glass-bar inline-flex gap-1 rounded-full p-1">
             {(['run', 'menu'] as const).map((p) => (
@@ -253,14 +253,14 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={page === p}
-                className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition-colors ${page === p ? 'bg-[#15283D] text-white' : 'text-[#22344A] hover:bg-white/80'}`}
+                className={`min-h-[44px] rounded-full px-4 text-[14px] font-semibold transition-colors ${page === p ? 'bg-[#15283D] text-white' : 'text-[#22344A] hover:bg-white/80'}`}
                 onClick={() => goPage(p)}
               >
                 {p === 'run' ? t('tabRun') : t('tabMenu')}
               </button>
             ))}
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#15283D] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#15283D] px-4 py-2 text-[14px] font-semibold text-white" role="status" aria-live="polite">
             <span className="size-2 rounded-full bg-[#66AEDC]" aria-hidden="true" />
             {pillText}
           </span>
@@ -279,7 +279,7 @@ export default function App() {
         {!round && !error && <div className="glass p-5">{t('loadingRound')}</div>}
         {!round && error && <ErrorBox>{error}</ErrorBox>}
         {round && error && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-[#8f2a23]">
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-[14px] text-[#8f2a23]">
             <span>{error}</span>
             <button className="btn min-h-[44px]" onClick={retry}>{t('retry')}</button>
           </div>
@@ -308,7 +308,7 @@ export default function App() {
                   onExit={() => exitHost(null)}
                 />
                 {line && (
-                  <p role={line.kind === 'err' ? 'alert' : 'status'} className={`px-2 text-sm font-semibold ${line.kind === 'err' ? 'text-[#8f2a23]' : 'text-[#5B6B80]'}`}>
+                  <p role={line.kind === 'err' ? 'alert' : 'status'} className={`px-2 text-[14px] font-semibold ${line.kind === 'err' ? 'text-[#8f2a23]' : 'text-[#5B6B80]'}`}>
                     {line.text}
                   </p>
                 )}
@@ -360,14 +360,14 @@ export default function App() {
         ))}
         </AnimatePresence>
 
-        <footer className="pt-8 text-center text-xs text-[#5B6B80]">{t('footerPrices')}</footer>
+        <footer className="pt-8 text-center text-[14px] text-[#5B6B80]">{t('footerPrices')}</footer>
       </div>
 
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="glass-bar fixed left-1/2 z-40 max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-full px-5 py-3 text-sm font-semibold text-[#15283D]"
+          className="glass-bar fixed left-1/2 z-40 max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-full px-5 py-3 text-[16px] font-semibold text-[#15283D]"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}
         >
           {toast.text}

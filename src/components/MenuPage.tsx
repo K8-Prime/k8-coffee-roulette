@@ -24,10 +24,10 @@ function Price({ cell, label }: { cell: SizeCell; label: string }) {
       onClick={() => setShow((s) => !s)}
       aria-label={label}
     >
-      <span className="font-bold">{formatVND(cell.price)}</span>
-      {cell.auto && <span className="text-[10px] font-semibold text-[#5B6B80]">{t('menuAuto')}</span>}
+      <span className="text-[16px] font-bold">{formatVND(cell.price)}</span>
+      {cell.auto && <span className="text-[14px] font-semibold text-[#5B6B80]">{t('menuAuto')}</span>}
       {cell.edited && (
-        <span className="text-[10px] font-semibold text-[#2B79B5]">
+        <span className="text-[14px] font-semibold text-[#2B79B5]">
           {t('menuEdited')}{' '}
           <s className={`${show ? 'inline' : 'hidden'} text-[#5B6B80] group-hover:inline`}>{formatVND(cell.original)}</s>
         </span>
@@ -41,9 +41,9 @@ function CategoryTable({ cat, rows, onPick }: { cat: MenuCategory; rows: DrinkRo
   const { t } = useLang();
   return (
     <Card className="hidden overflow-x-visible p-0 md:block">
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full border-collapse text-[16px]">
         <thead>
-          <tr className="border-b border-[#b9c4d1]/60 text-left text-xs uppercase tracking-wide text-[#5B6B80]">
+          <tr className="border-b border-[#b9c4d1]/60 text-left text-[14px] uppercase tracking-wide text-[#5B6B80]">
             <th scope="col" className="px-4 py-3">{t('colDrink')}</th>
             {cat.sizes.map((s) => (
               <th key={s} scope="col" className="px-3 py-3 text-right">{SIZE_LABEL[s]}</th>
@@ -85,7 +85,7 @@ function CategoryCards({ rows, onPick }: { rows: DrinkRow[]; onPick: (drinkId: s
           </button>
           <div className="flex flex-wrap gap-2">
             {(Object.values(r.cells) as SizeCell[]).map((cell) => (
-              <div key={cell.size} className="rounded-2xl border border-[#b9c4d1]/60 bg-white/80 px-3 py-2 text-sm">
+              <div key={cell.size} className="rounded-2xl border border-[#b9c4d1]/60 bg-white/80 px-3 py-2 text-[14px]">
                 <span className="font-semibold">{SIZE_LABEL[cell.size]}</span>{' · '}
                 <Price cell={cell} label={`${r.name} ${SIZE_LABEL[cell.size]}: ${formatVND(cell.price)}`} />
               </div>
@@ -180,10 +180,10 @@ export default function MenuPage({ round, canOrder, onPick }: {
           const cat = view.categories.find((c) => c.id === tab)!;
           return (
             <section aria-label={t(CATEGORY_KEY[cat.id])} className="space-y-3">
-              <h2 className="text-2xl font-extrabold tracking-tight">{t(CATEGORY_KEY[cat.id])}</h2>
+              <h2 className="text-[length:var(--fs-title)] font-extrabold tracking-tight">{t(CATEGORY_KEY[cat.id])}</h2>
               <CategoryTable cat={cat} rows={cat.rows} onPick={(id) => setPickFor(id)} />
               <CategoryCards rows={cat.rows} onPick={(id) => setPickFor(id)} />
-              {cat.id === 'coffee' && <p className="text-xs text-[#5B6B80]">{t('menuAutoNote')}</p>}
+              {cat.id === 'coffee' && <p className="text-[14px] text-[#5B6B80]">{t('menuAutoNote')}</p>}
             </section>
           );
         })()
@@ -193,8 +193,8 @@ export default function MenuPage({ round, canOrder, onPick }: {
         <Card className="p-4">{t('menuNoResults')}</Card>
       )}
 
-      <p className="pt-2 text-center text-xs text-[#5B6B80]">{t('footerPrices')}</p>
-      <p className="text-center text-xs text-[#5B6B80]">{t('menuTapHint')}</p>
+      <p className="pt-2 text-center text-[14px] text-[#5B6B80]">{t('footerPrices')}</p>
+      <p className="text-center text-[14px] text-[#5B6B80]">{t('menuTapHint')}</p>
 
       {pickFor && pickedRow && (
         <Modal title={`${t('menuOrderThis')} · ${pickedRow.name}`} onClose={() => setPickFor(null)}>
@@ -222,7 +222,7 @@ function SearchResults({ categories, query, onPick }: { categories: MenuCategory
         if (rows.length === 0) return null;
         return (
           <section key={c.id} aria-label={t(CATEGORY_KEY[c.id])} className="space-y-3">
-            <h2 className="text-xl font-extrabold tracking-tight">{t(CATEGORY_KEY[c.id])}</h2>
+            <h2 className="text-[length:var(--fs-card)] font-extrabold tracking-tight">{t(CATEGORY_KEY[c.id])}</h2>
             <CategoryTable cat={{ ...c, sizes: c.sizes }} rows={rows} onPick={onPick} />
             <CategoryCards rows={rows} onPick={onPick} />
           </section>
@@ -241,19 +241,19 @@ function Customizations({ view }: { view: ReturnType<typeof buildMenuView> }) {
   ];
   return (
     <section aria-label={t('menuCustomizations')} className="space-y-3">
-      <h2 className="text-2xl font-extrabold tracking-tight">{t('menuCustomizations')}</h2>
+      <h2 className="text-[length:var(--fs-title)] font-extrabold tracking-tight">{t('menuCustomizations')}</h2>
       <Card className="space-y-5 p-4 sm:p-5">
         {groups.map((g) => (
           <div key={g.title}>
             <p className="mb-2 font-bold">{g.title}</p>
-            <ul className="divide-y divide-[#b9c4d1]/40">
+            <ul className="divide-y divide-[#b9c4d1]/40 text-[16px]">
               {g.items.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2 text-[14px]">
                   <span>{a.label}</span>
                   <span className="text-right tabular-nums">
                     {a.price === 0 ? '—' : formatVND(a.price)}
                     {a.edited && (
-                      <span className="block text-[10px] font-semibold text-[#2B79B5]">
+                      <span className="block text-[14px] font-semibold text-[#2B79B5]">
                         {t('menuEdited')} <s className="text-[#5B6B80]">{formatVND(a.original)}</s>
                       </span>
                     )}
@@ -263,7 +263,7 @@ function Customizations({ view }: { view: ReturnType<typeof buildMenuView> }) {
             </ul>
           </div>
         ))}
-        <div className="flex items-center justify-between gap-3 border-t border-[#b9c4d1]/60 pt-3 text-sm font-semibold">
+        <div className="flex items-center justify-between gap-3 border-t border-[#b9c4d1]/60 pt-3 text-[14px] font-semibold">
           <span>{t('menuTumblerLabel')}</span>
           <span className="tabular-nums">−{formatVND(view.tumblerDiscount)}</span>
         </div>

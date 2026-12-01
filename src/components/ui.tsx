@@ -104,7 +104,7 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
 
 export function ErrorBox({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="rounded-2xl border border-[#8f2a23]/25 bg-white/80 px-4 py-3 text-sm font-medium text-[#8f2a23]">
+    <div role="alert" className="rounded-2xl border border-[#8f2a23]/25 bg-white/80 px-4 py-3 text-[14px] font-medium text-[#8f2a23]">
       {children}
     </div>
   );
@@ -151,7 +151,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
         transition={SPRING}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">{title}</h2>
+          <h2 className="text-[20px] font-bold">{title}</h2>
           <button className="btn min-h-[44px]" onClick={onClose}>{t('close')}</button>
         </div>
         {children}
@@ -191,7 +191,7 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
           <span className="h-1.5 w-12 rounded-full bg-[#7e8ca0]/60" />
         </div>
         <div className="flex items-center justify-between gap-2 border-b border-[#b9c4d1]/60 px-5 py-4">
-          <h2 className="text-lg font-bold">{title}</h2>
+          <h2 className="text-[20px] font-bold">{title}</h2>
           <button className="btn min-h-[44px]" onClick={onClose}>{t('close')}</button>
         </div>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>

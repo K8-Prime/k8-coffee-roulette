@@ -12,7 +12,7 @@ export interface Puff {
 
 export const CAR_W = 72;
 /** Wrapper height: label + driver + car body. */
-export const CAR_BOX_H = 66;
+export const CAR_BOX_H = 72;
 
 interface CarSvgProps {
   color: string;
@@ -115,16 +115,16 @@ export function RacerCar({
       }}
     >
       <span
-        className="absolute left-1/2 top-0 max-w-[120px] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold leading-tight text-white"
+        className="absolute left-1/2 top-0 max-w-[200px] -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-2.5 py-0.5 text-[14px] font-bold leading-tight text-white"
         title={name}
       >
         {name}
       </span>
       {/* driver: the lower part sits behind the car body (rendered before it) */}
-      <div className="absolute left-[16px] top-[18px]">
+      <div className="absolute left-[16px] top-[24px]">
         <ChibiHead name={name} expression={expression} accent={color} size={40} earAngle={earAngle} scarfAngle={scarfAngle} />
       </div>
-      <div className="absolute left-0 top-[34px]">
+      <div className="absolute left-0 top-[40px]">
         <CarSvg color={color} number={number} wheelAngle={wheelAngle} puffs={puffs} glow={glow} />
       </div>
     </div>

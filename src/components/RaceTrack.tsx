@@ -24,7 +24,7 @@ const MIN_WORLD_W = 960;
 const COAST_PX = 40;
 const START_X = 96;
 /** Lane height fits a whole car (name, driver, body) without clipping. */
-const LANE_H = 68;
+const LANE_H = 76;
 const TOP_PAD = 52;
 const DECEL_PX = 30;
 const DECEL_TAU = 220;
@@ -381,7 +381,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
         {/* ruler band with distance markers, each step is 50 m of the 200 m race */}
         <div className="absolute left-0 top-0 bg-[#F4F8FC]" style={{ width: worldW, height: TOP_PAD }} />
         {[1, 2, 3].map((k) => (
-          <span key={k} className="absolute top-[30px] text-[11px] font-bold text-[#5B6B80]" style={{ left: markerLeft(k) }}>
+          <span key={k} className="absolute top-[30px] text-[14px] font-bold text-[#5B6B80]" style={{ left: markerLeft(k) }}>
             {k * 50} m
           </span>
         ))}
@@ -398,7 +398,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
               background: `${DIRT_DOTS} 0 0 / 12px 12px, ${LANE_COLORS[i % 2]}`,
             }}
           >
-            <span className="absolute left-[8px] top-1/2 grid h-[22px] w-[34px] -translate-y-1/2 place-items-center rounded-sm bg-[#15283D] text-[12px] font-extrabold text-white">
+            <span className="absolute left-[8px] top-1/2 grid h-[24px] w-[38px] -translate-y-1/2 place-items-center rounded-sm bg-[#15283D] text-[15px] font-bold text-white">
               {numbers.get(lane.name)}
             </span>
           </div>
@@ -419,8 +419,8 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
           }}
         />
         <div
-          className="absolute grid h-[26px] w-[150px] place-items-center rounded-md bg-gradient-to-br from-[#214A75] to-[#3A78B5] text-[13px] font-extrabold tracking-widest text-white shadow"
-          style={{ left: finishX + 7 - 75, top: 10 }}
+          className="absolute grid h-[28px] w-[160px] place-items-center rounded-md bg-gradient-to-br from-[#214A75] to-[#3A78B5] text-[15px] font-extrabold tracking-widest text-white shadow"
+          style={{ left: finishX + 7 - 80, top: 10 }}
         >
           FINISH
         </div>
@@ -519,7 +519,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
         <motion.div
           key={comic!.id}
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 right-0 top-[38%] text-center text-4xl font-black italic tracking-wide text-white"
+          className="pointer-events-none absolute left-0 right-0 top-[38%] text-center text-[length:var(--fs-big)] font-black italic tracking-wide text-white"
           style={{ textShadow: COMIC_OUTLINE }}
           initial={{ scale: 0.3, opacity: 0, rotate: -6 }}
           animate={{ scale: 1, opacity: 1, rotate: -3 }}

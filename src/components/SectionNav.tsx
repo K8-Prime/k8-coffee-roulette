@@ -20,7 +20,7 @@ export default function SectionNav() {
         <a
           key={it.id}
           href={`#${it.id}`}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-sm font-semibold text-[#15283D] hover:bg-white/80 active:bg-[#D9EAF7]"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-[14px] font-semibold text-[#15283D] hover:bg-white/80 active:bg-[#D9EAF7]"
         >
           {t(it.key)}
         </a>

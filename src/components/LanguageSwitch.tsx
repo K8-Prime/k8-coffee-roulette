@@ -15,7 +15,7 @@ export default function LanguageSwitch() {
           aria-pressed={lang === code}
           lang={code}
           onClick={() => setLang(code)}
-          className={`min-h-[44px] min-w-[44px] rounded-full px-3 text-sm font-bold transition-colors ${
+          className={`min-h-[44px] min-w-[44px] rounded-full px-3 text-[14px] font-bold transition-colors ${
             lang === code ? 'bg-[#15283D] text-white' : 'text-[#22344A] hover:bg-white/80'
           }`}
         >

@@ -51,7 +51,7 @@ export function PinDialog({ onOk, onClose }: { onOk: (pin: string, state: StateR
           onChange={(e) => setValue(e.target.value)}
         />
         {err && <ErrorBox>{err}</ErrorBox>}
-        <p className="text-xs text-[#5B6B80]">{t('pinHint')}</p>
+        <p className="text-[14px] text-[#5B6B80]">{t('pinHint')}</p>
         <button className="btn btn-primary min-h-[44px] w-full" disabled={busy || !value.trim()}>
           {busy ? t('pinChecking') : t('pinUnlock')}
         </button>
@@ -75,7 +75,7 @@ export function HostBar({ round, busy, act, startRace, onPrices, onHistory, onEx
   const canStartRace = editable && !round.race && round.status !== 'DRAWN' && round.submitted === PARTICIPANTS.length;
   return (
     <div className="glass-bar flex flex-wrap items-center gap-2 rounded-[24px] p-3 sm:p-4" aria-label={t('hostControls')}>
-      <span className="mr-1 text-sm font-bold uppercase tracking-wide text-[#2B79B5]">{t('hostLabel')}</span>
+      <span className="mr-1 text-[14px] font-bold uppercase tracking-wide text-[#2B79B5]">{t('hostLabel')}</span>
       {editable && round.status === 'OPEN' && (
         <button className="btn min-h-[44px]" disabled={busy} onClick={() => act({ action: 'lock' }, t('msgRoundLocked'))}>
           <Lock className="mr-1 size-4" aria-hidden="true" />{t('lockOrders')}
@@ -193,7 +193,7 @@ export function PricesDrawer({ overrides, disabled, act, onClose }: {
             <PriceRow key={row.key} row={row} current={overrides[row.key]} disabled={disabled} act={act} />
           ))}
         </div>
-        <p className="text-xs text-[#5B6B80]">{t('footerPrices')}</p>
+        <p className="text-[14px] text-[#5B6B80]">{t('footerPrices')}</p>
       </div>
     </Drawer>
   );
@@ -212,7 +212,7 @@ function PriceRow({ row, current, disabled, act }: {
   const valid = /^\d+$/.test(value) && Number(value) <= 10_000_000;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2">
-      <span className="min-w-[10rem] flex-1 text-sm">{row.label}</span>
+      <span className="min-w-[10rem] flex-1 text-[14px]">{row.label}</span>
       <input
         aria-label={t('priceFor', { label: row.label })}
         inputMode="numeric"
@@ -248,7 +248,7 @@ export function HistoryDrawer({ state, currentId, onView, onClose }: {
               onClick={() => { onView(h.id); onClose(); }}
             >
               <span className="min-w-0 truncate">{h.title}</span>
-              <span className="shrink-0 text-sm opacity-80">
+              <span className="shrink-0 text-[14px] opacity-80">
                 {t(STATUS_KEY[h.status] ?? 'histOpen')}{h.payers ? ` · ${h.payers.join(' & ')}` : ''}
               </span>
             </button>
