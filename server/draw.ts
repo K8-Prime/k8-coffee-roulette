@@ -1,5 +1,5 @@
 // Mini-game draw. Uniform random integers via Web Crypto (rejection sampling, no modulo bias).
-import { POOL } from '../src/shared/participants';
+import { POOL } from '../src/shared/participants.js';
 
 export type RandomInt = (n: number) => number;
 

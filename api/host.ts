@@ -1,8 +1,8 @@
 // POST /api/host  header: X-Host-Pin  body: { action, ... }
-import { HttpError, runHostAction } from '../server/service';
-import { json, readJson, serverError } from '../server/http';
-import { env } from '../server/env';
-import { isBlocked, recordWrongAttempt } from '../server/rateLimit';
+import { HttpError, runHostAction } from '../server/service.js';
+import { json, readJson, serverError } from '../server/http.js';
+import { env } from '../server/env.js';
+import { isBlocked, recordWrongAttempt } from '../server/rateLimit.js';
 
 export default async function handler(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);

@@ -1,9 +1,9 @@
 // Builds the public round view (what every browser sees). Pure: no database calls.
-import { PARTICIPANTS } from '../src/shared/participants';
-import { computeSplit } from '../src/shared/calc';
-import type { Overrides } from '../src/shared/pricing';
-import type { PersonStatus, PersonView, PricedLine, RoundStatus, RoundView, OrderLine } from '../src/shared/types';
-import { priceLine } from './validate';
+import { PARTICIPANTS } from '../src/shared/participants.js';
+import { computeSplit } from '../src/shared/calc.js';
+import type { Overrides } from '../src/shared/pricing.js';
+import type { PersonStatus, PersonView, PricedLine, RoundStatus, RoundView, OrderLine } from '../src/shared/types.js';
+import { priceLine } from './validate.js';
 
 export interface RoundRow {
   id: string;

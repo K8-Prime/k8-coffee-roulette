@@ -1,10 +1,10 @@
 // Server-side validation. The client never sends prices; any unknown field is rejected.
-import { findAddon, findDrink, TUMBLER_DISCOUNT } from '../src/shared/menu';
-import { PARTICIPANTS } from '../src/shared/participants';
-import { addonPrice, basePrice, type Overrides } from '../src/shared/pricing';
-import { linePrice } from '../src/shared/calc';
-import { MAX_LINES_PER_PERSON, MAX_QTY, MIN_QTY } from '../src/shared/limits';
-import type { OrderLine, PricedLine, SizeKey } from '../src/shared/types';
+import { findAddon, findDrink, TUMBLER_DISCOUNT } from '../src/shared/menu.js';
+import { PARTICIPANTS } from '../src/shared/participants.js';
+import { addonPrice, basePrice, type Overrides } from '../src/shared/pricing.js';
+import { linePrice } from '../src/shared/calc.js';
+import { MAX_LINES_PER_PERSON, MAX_QTY, MIN_QTY } from '../src/shared/limits.js';
+import type { OrderLine, PricedLine, SizeKey } from '../src/shared/types.js';
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 

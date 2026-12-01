@@ -1,6 +1,6 @@
 // Price lookups that honour host overrides. Shared by the server and the UI.
-import { ADDONS, DRINKS, findAddon, findDrink } from './menu';
-import type { SizeKey } from './types';
+import { ADDONS, DRINKS, findAddon, findDrink } from './menu.js';
+import type { SizeKey } from './types.js';
 
 export type Overrides = Record<string, number>;
 

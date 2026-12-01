@@ -1,9 +1,9 @@
 // Neon Postgres access. Runs only on the server; DATABASE_URL never reaches the browser.
 import { neon } from '@neondatabase/serverless';
-import { env } from './env';
-import type { RoundRow, OrderRow } from './view';
-import type { Overrides } from '../src/shared/pricing';
-import type { OrderLine, PricedLine } from '../src/shared/types';
+import { env } from './env.js';
+import type { RoundRow, OrderRow } from './view.js';
+import type { Overrides } from '../src/shared/pricing.js';
+import type { OrderLine, PricedLine } from '../src/shared/types.js';
 
 type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
 

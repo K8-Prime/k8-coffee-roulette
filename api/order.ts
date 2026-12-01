@@ -1,6 +1,6 @@
 // POST /api/order  body: { person, deviceId, items: [{drinkId,size,addonIds,ownTumbler,quantity}], noDrink? }
-import { HttpError, submitOrder } from '../server/service';
-import { json, readJson, serverError } from '../server/http';
+import { HttpError, submitOrder } from '../server/service.js';
+import { json, readJson, serverError } from '../server/http.js';
 
 export default async function handler(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);

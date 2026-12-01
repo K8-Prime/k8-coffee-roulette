@@ -1,5 +1,5 @@
 // Official Starbucks Vietnam printed menu prices (VND). Verify at store.
-import type { SizeKey } from './types';
+import type { SizeKey } from './types.js';
 
 export const SIZE_LABEL: Record<SizeKey, string> = {
   S: 'Short', T: 'Tall', G: 'Grande', V: 'Venti', SOLO: 'Solo', DOPPIO: 'Doppio',
