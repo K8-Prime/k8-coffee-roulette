@@ -117,6 +117,7 @@ function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
 
 interface CardProps {
   p: PersonView;
+  flash?: boolean;
   canOrder: boolean;
   busy: boolean;
   onOrder: () => void;
@@ -124,7 +125,7 @@ interface CardProps {
   host?: HostBoardActions;
 }
 
-function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host }: CardProps) {
+function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host, flash }: CardProps) {
   const { t, time } = useLang();
   const reduce = useReducedMotion();
   const hasOrder = p.status !== 'waiting';
@@ -134,7 +135,8 @@ function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host }: CardProps) 
     <motion.article
       layout={!reduce}
       transition={{ layout: { duration: 0.6, ease: EASE } }}
-      className="glass-sm sheen lift flex h-full flex-col gap-3 p-4 sm:p-5"
+      data-person={p.name}
+      className={`glass-sm sheen lift flex h-full flex-col gap-3 p-4 sm:p-5 ${flash ? 'flash-glow' : ''}`}
       aria-label={p.name}
     >
       <div className="flex items-center gap-3">
@@ -188,6 +190,8 @@ function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host }: CardProps) 
 
 interface BoardProps {
   round: RoundView;
+  /** The person whose card gets the soft glow (after a save). */
+  flashName?: string | null;
   /** Whether orders can be placed now (round OPEN and current). */
   canOrder: boolean;
   busy: boolean;
@@ -197,7 +201,7 @@ interface BoardProps {
 }
 
 /** Order board: one card per person, in a grid of 1 to 4 columns by width. Anyone can order for anyone. */
-export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host }: BoardProps) {
+export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host, flashName }: BoardProps) {
   const { t } = useLang();
   return (
     <div className="space-y-4">
@@ -218,6 +222,7 @@ export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host 
             busy={busy}
             onOrder={() => onOrder(p.name)}
             onNoDrink={() => onNoDrink(p.name)}
+            flash={flashName === p.name}
             host={host && round.current ? host : undefined}
           />
         ))}

@@ -2,24 +2,31 @@ import { useMemo, useState } from 'react';
 import { submitOrder } from '../lib/api';
 import { errorText } from '../lib/errors';
 import { loadDraft, saveDraft, type Draft } from '../lib/storage';
+import { submitAndClose } from '../lib/saveFlow';
 import { useLang } from '../i18n/react';
 import type { OrderLine, RoundView, SizeKey, StateResponse } from '../shared/types';
 import { formatVND } from '../shared/calc';
 import OrderEditor from './OrderEditor';
 import { CountUp, Drawer, ErrorBox } from './ui';
 
+export type SaveKind = 'order' | 'nodrink';
+
 interface Props {
   state: StateResponse;
   /** The person whose order is being placed or edited (anyone can order for anyone). */
   person: string;
   deviceId: string;
-  onSaved: (s: StateResponse) => void;
+  /** Called once the save succeeded and the check state has shown. The parent closes the drawer and shows the toast. */
+  onSaved: (s: StateResponse, kind: SaveKind) => void;
   onClose: () => void;
   /** Drink and size to start with (from the menu). */
   preselect?: { drinkId: string; size: SizeKey };
 }
 
-/** Order drawer (bottom sheet on phones): the existing editor. The draft is kept on this device until submitted. */
+/**
+ * Order drawer (bottom sheet on phones): the existing editor. The draft is kept on this device until the save succeeds.
+ * On success the drawer closes by itself (after a short check state). On error it stays open with the draft.
+ */
 export default function OrderDrawer({ state, person, deviceId, onSaved, onClose, preselect }: Props) {
   const { t, lang } = useLang();
   const round: RoundView = state.round;
@@ -34,8 +41,8 @@ export default function OrderDrawer({ state, person, deviceId, onSaved, onClose,
   const [initial] = useState<Draft>(() => loadDraft(round.id, person) ?? { lines: serverLines, noDrink: serverNoDrink });
   const [draft, setDraft] = useState<Draft>(initial);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
 
   const editable = round.status === 'OPEN' && round.current;
   const dirty = JSON.stringify(draft.lines) !== JSON.stringify(serverLines) || draft.noDrink !== serverNoDrink;
@@ -43,23 +50,31 @@ export default function OrderDrawer({ state, person, deviceId, onSaved, onClose,
   const handleChange = (lines: OrderLine[], noDrink: boolean) => {
     const next = { lines, noDrink };
     setDraft(next);
-    setSaved(null);
     saveDraft(round.id, person, next);
   };
 
-  const submit = async (lines: OrderLine[], noDrink: boolean) => {
+  const submit = (lines: OrderLine[], noDrink: boolean) => {
+    if (busy || done) return; // no double submit
     setBusy(true);
     setErr(null);
-    try {
-      const next = await submitOrder({ person, deviceId, items: lines, noDrink, roundId: round.id });
-      saveDraft(round.id, person, null);
-      onSaved(next);
-      setSaved(t('orderSaved'));
-    } catch (e) {
-      setErr(errorText(e, lang));
-    } finally {
-      setBusy(false);
-    }
+    void submitAndClose(
+      () => submitOrder({ person, deviceId, items: lines, noDrink, roundId: round.id }),
+      {
+        onSucceeded: () => {
+          setBusy(false);
+          setDone(true);
+        },
+        onSaved: (next) => {
+          // Only reached after a successful save: the draft is cleared here, never on error.
+          saveDraft(round.id, person, null);
+          onSaved(next, noDrink ? 'nodrink' : 'order');
+        },
+        onError: (e) => {
+          setBusy(false);
+          setErr(errorText(e, lang));
+        },
+      },
+    );
   };
 
   return (
@@ -79,14 +94,17 @@ export default function OrderDrawer({ state, person, deviceId, onSaved, onClose,
           overrides={round.overrides}
           disabled={!editable}
           busy={busy}
-          submitLabel={dirty ? t('submitOrder') : saved ? t('orderSubmitted') : t('submitOrder')}
+          done={done}
+          submitLabel={done ? t('orderSaved') : t('submitOrder')}
           onChange={handleChange}
           onSubmit={submit}
           preselect={preselect}
         />
-        <p className="text-center text-sm text-[#5B6B80]" aria-live="polite">
-          {saved ?? (dirty ? t('unsavedChanges') : current.status === 'waiting' ? t('notSubmittedYet') : '')}
-        </p>
+        {!done && (
+          <p className="text-center text-sm text-[#5B6B80]" aria-live="polite">
+            {dirty ? t('unsavedChanges') : current.status === 'waiting' ? t('notSubmittedYet') : ''}
+          </p>
+        )}
       </div>
     </Drawer>
   );

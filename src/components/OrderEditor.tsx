@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Minus, Plus, Trash2, Pencil, Ban } from 'lucide-react';
+import { Minus, Plus, Trash2, Pencil, Ban, Check, Loader2 } from 'lucide-react';
 import { ADDONS, CATEGORIES, DRINKS, SIZE_LABEL, findAddon, findDrink, TUMBLER_DISCOUNT, type CategoryId, type Addon } from '../shared/menu';
 import { addonPrice, basePrice } from '../shared/pricing';
 import { linePrice, formatVND } from '../shared/calc';
@@ -23,6 +23,8 @@ interface Props {
   extraActions?: ReactNode;
   /** Start with this drink and size chosen (used by "order from the menu"). */
   preselect?: { drinkId: string; size: SizeKey };
+  /** The save succeeded: the button shows a check and stays disabled while the drawer closes. */
+  done?: boolean;
 }
 
 const chipBase =
@@ -40,7 +42,7 @@ export function lineSummary(line: OrderLine, tumblerLabel = 'Own tumbler'): stri
 
 export default function OrderEditor({
   lines: initialLines, noDrink: initialNoDrink, overrides, disabled, busy, submitLabel, allowEmpty,
-  onChange, onSubmit, extraActions, preselect,
+  onChange, onSubmit, extraActions, preselect, done,
 }: Props) {
   const { t } = useLang();
   const [lines, setLines] = useState<OrderLine[]>(initialLines);
@@ -277,10 +279,13 @@ export default function OrderEditor({
       <button
         type="button"
         className="btn btn-primary min-h-[48px] w-full text-base"
-        disabled={!canSubmit}
+        disabled={!canSubmit || !!done}
+        aria-busy={busy}
         onClick={() => onSubmit(lines, noDrink)}
       >
-        {busy ? t('saving') : submitLabel}
+        {busy && !done && <Loader2 className="mr-2 inline size-4 animate-spin" aria-hidden="true" />}
+        {done && <Check className="mr-2 inline size-4" aria-hidden="true" />}
+        {busy && !done ? t('saving') : submitLabel}
       </button>
       {!canSubmit && !disabled && !busy && (
         <p className="text-center text-sm text-[#5B6B80]">{t('needDrinkHint')}</p>

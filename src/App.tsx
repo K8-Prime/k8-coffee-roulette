@@ -88,6 +88,31 @@ export default function App() {
   };
   const [orderErr, setOrderErr] = useState<string | null>(null);
   const [orderBusy, setOrderBusy] = useState(false);
+  // Toast after a successful save, and the soft glow on that person's card.
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [flash, setFlash] = useState<{ id: number; name: string } | null>(null);
+  const announce = (kind: 'order' | 'nodrink', name: string) => {
+    const id = Date.now();
+    setToast({ id, text: kind === 'nodrink' ? t('toastNoDrinkSaved', { name }) : t('toastOrderSaved', { name }) });
+    setFlash({ id, name });
+    // Bring the card into view if it is off-screen (no scroll animation under reduced motion).
+    window.setTimeout(() => {
+      const el = document.querySelector(`[data-person="${CSS.escape(name)}"]`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    }, 350);
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
   // Past rounds are read-only views selected from History.
   const [viewId, setViewId] = useState<string | null>(null);
   const { state, setState, error, retry } = usePolledState(deviceId, viewId);
@@ -187,7 +212,7 @@ export default function App() {
       const next = await submitOrder({ person: name, deviceId, items: [], noDrink: true, roundId: round.id });
       saveDraft(round.id, name, null);
       setState(next);
-      setNotice(t('msgNoDrinkSaved', { name }));
+      announce('nodrink', name);
     } catch (e) {
       setOrderErr(errorText(e, lang));
     } finally {
@@ -291,7 +316,7 @@ export default function App() {
             )}
 
             {/* Layout: race on top; then the order board and the receipt (about 70 / 30 on wide screens). */}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] min-[1920px]:grid-cols-[minmax(0,1fr)_440px]">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,64fr)_minmax(0,36fr)] min-[1920px]:grid-cols-[minmax(0,1fr)_520px]">
               <Reveal i={0} id="section-race" className="md:col-span-2 xl:col-span-2">
                 <RaceCard
                   round={round}
@@ -310,6 +335,7 @@ export default function App() {
                   busy={orderBusy}
                   onOrder={(name) => { setOrderPre(null); setOrderFor(name); }}
                   onNoDrink={(name) => void quickNoDrink(name)}
+                  flashName={reduce ? null : flash?.name ?? null}
                   host={pin && round.current ? {
                     canEdit: round.status !== 'DRAWN',
                     busy,
@@ -337,6 +363,17 @@ export default function App() {
         <footer className="pt-8 text-center text-xs text-[#5B6B80]">{t('footerPrices')}</footer>
       </div>
 
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="glass-bar fixed left-1/2 z-40 max-w-[calc(100vw-24px)] -translate-x-1/2 rounded-full px-5 py-3 text-sm font-semibold text-[#15283D]"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}
+        >
+          {toast.text}
+        </div>
+      )}
+
       {round && <SectionNav />}
 
       {orderFor && state && round && (
@@ -345,7 +382,12 @@ export default function App() {
           state={state}
           person={orderFor}
           deviceId={deviceId}
-          onSaved={setState}
+          onSaved={(s, kind) => {
+            setState(s);
+            setOrderFor(null);
+            setOrderPre(null);
+            announce(kind, orderFor);
+          }}
           onClose={() => { setOrderFor(null); setOrderPre(null); }}
           preselect={orderPre ?? undefined}
         />
