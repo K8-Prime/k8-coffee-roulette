@@ -143,3 +143,14 @@ describe('replay is deterministic', () => {
     }
   });
 });
+
+describe('car colours and numbers', () => {
+  it('each racer has a distinct colour and racing number 1–10', async () => {
+    const { carColorFor, raceNumberFor, CAR_COLORS } = await import('../src/shared/animals');
+    const colors = RACERS.map((n) => carColorFor(n));
+    expect(new Set(colors).size).toBe(10);
+    expect(colors.every((c) => (CAR_COLORS as readonly string[]).includes(c))).toBe(true);
+    expect(RACERS.map((n) => raceNumberFor(n)).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(raceNumberFor(KIM)).toBe(0);
+  });
+});
