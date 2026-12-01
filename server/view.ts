@@ -1,0 +1,87 @@
+// Builds the public round view (what every browser sees). Pure: no database calls.
+import { PARTICIPANTS } from '../src/shared/participants';
+import { computeSplit } from '../src/shared/calc';
+import type { Overrides } from '../src/shared/pricing';
+import type { PersonStatus, PersonView, PricedLine, RoundStatus, RoundView, OrderLine } from '../src/shared/types';
+import { priceLine } from './validate';
+
+export interface RoundRow {
+  id: string;
+  title: string;
+  status: RoundStatus;
+  created_at: string;
+  locked_at: string | null;
+  drawn_at: string | null;
+  payer1: string | null;
+  payer2: string | null;
+}
+
+export interface OrderRow {
+  person: string;
+  device_id: string | null;
+  items: unknown;
+  no_drink: boolean;
+  updated_at: string;
+}
+
+const asLines = (items: unknown): PricedLine[] => {
+  const parsed = typeof items === 'string' ? JSON.parse(items) : items;
+  return Array.isArray(parsed) ? (parsed as PricedLine[]) : [];
+};
+
+export function buildRoundView(
+  round: RoundRow,
+  orders: OrderRow[],
+  overrides: Overrides,
+  viewerDeviceId: string | null,
+  current: boolean,
+): RoundView {
+  const byPerson = new Map(orders.map((o) => [o.person, o]));
+  // After LOCKED, bills use the snapshot stored in items so later price edits do not change them.
+  const useSnapshot = round.status !== 'OPEN';
+
+  const people: PersonView[] = PARTICIPANTS.map((name) => {
+    const row = byPerson.get(name);
+    if (!row) {
+      return { name, status: 'waiting' as PersonStatus, lines: [], subtotal: 0, updatedAt: null, claimedByOther: false };
+    }
+    const lines: PricedLine[] = row.no_drink
+      ? []
+      : asLines(row.items).map((l) => {
+          const { linePrice: stored, ...rest } = l as PricedLine;
+          const order: OrderLine = rest;
+          const price = useSnapshot && typeof stored === 'number' ? stored : priceLine(order, overrides);
+          return { ...order, linePrice: price };
+        });
+    const subtotal = lines.reduce((s, l) => s + l.linePrice, 0);
+    return {
+      name,
+      status: row.no_drink ? 'nodrink' : 'ordered',
+      lines,
+      subtotal,
+      updatedAt: row.updated_at,
+      claimedByOther: !!row.device_id && row.device_id !== 'host' && row.device_id !== viewerDeviceId,
+    };
+  });
+
+  const total = people.reduce((s, p) => s + p.subtotal, 0);
+  const bill = computeSplit(total);
+  const payers: [string, string] | null =
+    round.status === 'DRAWN' && round.payer1 && round.payer2 ? [round.payer1, round.payer2] : null;
+
+  return {
+    id: round.id,
+    title: round.title,
+    status: round.status,
+    createdAt: round.created_at,
+    lockedAt: round.locked_at,
+    drawnAt: round.drawn_at,
+    payers,
+    current,
+    people,
+    submitted: people.filter((p) => p.status !== 'waiting').length,
+    total,
+    bill: { ...bill, payer1: payers ? bill.payer1 : 0, payer2: payers ? bill.payer2 : 0 },
+    overrides,
+  };
+}
