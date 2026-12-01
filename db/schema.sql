@@ -26,3 +26,10 @@ create table if not exists price_overrides (
   key    text primary key,
   price  integer not null
 );
+
+create table if not exists races (
+  round_id      uuid primary key references rounds(id) on delete cascade,
+  finish_order  jsonb not null,
+  script        jsonb not null,
+  created_at    timestamptz not null default now()
+);

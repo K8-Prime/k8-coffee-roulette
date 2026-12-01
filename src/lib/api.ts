@@ -49,3 +49,12 @@ export function hostAction(pin: string, body: Record<string, unknown>) {
     body: JSON.stringify(body),
   });
 }
+
+/** Starts the race (any participant). The server returns the existing race if one was already started. */
+export function startRace(body: { roundId: string; deviceId: string }) {
+  return request<StateResponse>('/api/race', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+}

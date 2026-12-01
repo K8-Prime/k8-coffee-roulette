@@ -1,9 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Lock, Unlock, Shuffle, RotateCcw, Plus, Trash2 } from 'lucide-react';
+import { Lock, Unlock, RotateCcw, Plus, Trash2 } from 'lucide-react';
 import { Background, Card, ErrorBox, Modal, StatusBanner } from './ui';
 import Board from './Board';
 import OrderEditor from './OrderEditor';
-import Wheel from './Wheel';
 import { ApiError, friendlyError, hostAction } from '../lib/api';
 import { usePolledState } from '../lib/usePolledState';
 import { editablePrices, type EditablePrice } from '../shared/pricing';
@@ -123,7 +122,6 @@ function Console({ pin, state, setState, setViewId, error, retry, onAuthLost }: 
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [wheelOpen, setWheelOpen] = useState(false);
 
   const act = async (body: Record<string, unknown>, okMsg?: string): Promise<boolean> => {
     setBusy(true);
@@ -190,19 +188,14 @@ function Console({ pin, state, setState, setViewId, error, retry, onAuthLost }: 
             )}
             {round.status === 'LOCKED' && (
               <>
-                <button className="btn btn-primary min-h-[44px]" disabled={busy} onClick={() => {
-                  void act({ action: 'draw' }, 'Payers drawn').then((ok) => { if (ok) setWheelOpen(true); });
-                }}>
-                  <Shuffle className="mr-2 inline size-4" aria-hidden="true" />Draw payers
-                </button>
                 <button className="btn min-h-[44px]" disabled={busy} onClick={() => act({ action: 'unlock' }, 'Round unlocked')}>
                   <Unlock className="mr-2 inline size-4" aria-hidden="true" />Unlock orders
                 </button>
               </>
             )}
             {round.status === 'DRAWN' && (
-              <button className="btn min-h-[44px]" disabled={busy} onClick={() => confirmAct('Reset the draw? The payers will be cleared and the round goes back to LOCKED.', { action: 'resetDraw' }, 'Draw reset')}>
-                <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />Reset draw
+              <button className="btn min-h-[44px]" disabled={busy} onClick={() => confirmAct('Reset the race? The race and the payers will be cleared, and the round goes back to LOCKED so a new race can be started.', { action: 'resetRace' }, 'Race reset')}>
+                <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />Reset race
               </button>
             )}
             <button className="btn min-h-[44px]" disabled={busy} onClick={() => confirmAct('Start a new round? The current round will stay in History (read-only).', { action: 'newRound' }, 'New round started')}>
@@ -254,13 +247,6 @@ function Console({ pin, state, setState, setViewId, error, retry, onAuthLost }: 
         </ul>
       </Card>
 
-      {wheelOpen && round.payers && (
-        <Wheel
-          payers={round.payers}
-          amounts={[split.payer1, split.payer2]}
-          onDone={() => setWheelOpen(false)}
-        />
-      )}
     </div>
   );
 }

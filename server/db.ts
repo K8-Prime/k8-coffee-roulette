@@ -1,7 +1,9 @@
 // Neon Postgres access. Runs only on the server; DATABASE_URL never reaches the browser.
 import { neon } from '@neondatabase/serverless';
 import { env } from './env.js';
-import type { RoundRow, OrderRow } from './view.js';
+import type { RoundRow, OrderRow, RaceRow } from './view.js';
+import type { RaceScript } from '../src/shared/race.js';
+import type { RaceClaim } from './race.js';
 import type { Overrides } from '../src/shared/pricing.js';
 import type { OrderLine, PricedLine } from '../src/shared/types.js';
 
@@ -79,9 +81,10 @@ export async function saveOrder(args: {
 }
 
 /** Writes priced snapshots into every order of a round (used when locking). */
-export async function saveSnapshot(roundId: string, rows: { person: string; items: string }[]): Promise<void> {
+export async function saveSnapshot(roundId: string, rows: { person: string; items: PricedLine[] }[]): Promise<void> {
   for (const r of rows) {
-    await sql()`update orders set items = ${r.items}::jsonb where round_id = ${roundId} and person = ${r.person}`;
+    const items = JSON.stringify(r.items);
+    await sql()`update orders set items = ${items}::jsonb where round_id = ${roundId} and person = ${r.person}`;
   }
 }
 
@@ -117,4 +120,63 @@ export async function deleteOverride(key: string): Promise<void> {
 
 export async function deleteAllOverrides(): Promise<void> {
   await sql()`delete from price_overrides`;
+}
+
+const asJson = <T>(value: unknown): T => (typeof value === 'string' ? JSON.parse(value) : value) as T;
+
+export async function getRace(roundId: string): Promise<RaceRow | null> {
+  const rows = (await sql()`select round_id, finish_order, script, created_at from races where round_id = ${roundId}`) as {
+    round_id: string; finish_order: unknown; script: unknown; created_at: unknown;
+  }[];
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    round_id: r.round_id,
+    finish_order: asJson<string[]>(r.finish_order),
+    script: asJson<RaceScript>(r.script),
+    created_at: String(r.created_at),
+  };
+}
+
+/**
+ * One SQL statement, so it is atomic: the round becomes DRAWN, the snapshots are written and the race is stored,
+ * or nothing changes. A second concurrent start finds the round already DRAWN and inserts nothing.
+ */
+export async function claimRace(claim: RaceClaim): Promise<boolean> {
+  const [p1, p2] = claim.finishOrder;
+  const finish = JSON.stringify(claim.finishOrder);
+  const script = JSON.stringify(claim.script);
+  const snaps = JSON.stringify(claim.snapshots);
+  const rows = await sql()`
+    with claimed as (
+      update rounds set status = 'DRAWN', locked_at = coalesce(locked_at, now()), drawn_at = now(),
+        payer1 = ${p1}, payer2 = ${p2}
+      where id = ${claim.roundId} and status in ('OPEN', 'LOCKED')
+        and not exists (select 1 from races where round_id = ${claim.roundId})
+      returning id
+    ),
+    snap as (
+      update orders o set items = s.items
+      from jsonb_to_recordset(${snaps}::jsonb) as s(person text, items jsonb)
+      where o.round_id = ${claim.roundId} and o.person = s.person
+        and exists (select 1 from claimed)
+      returning o.id
+    ),
+    ins as (
+      insert into races (round_id, finish_order, script)
+      select id, ${finish}::jsonb, ${script}::jsonb from claimed
+      returning round_id
+    )
+    select round_id from ins`;
+  return rows.length > 0;
+}
+
+/** Host: removes the race and sends the round back to LOCKED (also clears legacy draws). */
+export async function resetRace(roundId: string): Promise<boolean> {
+  const rows = await sql()`
+    with removed as (delete from races where round_id = ${roundId} returning round_id),
+    reset as (update rounds set status = 'LOCKED', payer1 = null, payer2 = null, drawn_at = null
+      where id = ${roundId} and status = 'DRAWN' returning id)
+    select id from reset`;
+  return rows.length > 0;
 }

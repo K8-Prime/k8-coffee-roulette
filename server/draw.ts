@@ -14,6 +14,16 @@ export function cryptoRandomInt(n: number): number {
   }
 }
 
+/** Uniform random permutation (Fisher–Yates). Returns a new array; the input is not changed. */
+export function shuffle<T>(items: readonly T[], randomInt: RandomInt = cryptoRandomInt): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /** Picks 2 distinct names from the pool (Mr. Kim is never in the pool). */
 export function pickTwoPayers(pool: readonly string[] = POOL, randomInt: RandomInt = cryptoRandomInt): [string, string] {
   if (pool.length < 2) throw new Error('Need at least 2 people in the pool');

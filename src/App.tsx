@@ -4,17 +4,17 @@ import { Background, Card, ErrorBox, StatusBanner } from './components/ui';
 import NamePicker from './components/NamePicker';
 import OrderEditor from './components/OrderEditor';
 import Board from './components/Board';
-import Result from './components/Result';
-import Wheel from './components/Wheel';
+import RaceTab from './components/RaceTab';
+import RaceOverlay from './components/RaceOverlay';
 import HostPage from './components/HostPage';
 import { friendlyError, submitOrder } from './lib/api';
 import { getDeviceId, getMyName, setMyName, loadDraft, saveDraft, hasPlayed, markPlayed, type Draft } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
 import { PARTICIPANTS } from './shared/participants';
-import { computeSplit, formatVND } from './shared/calc';
+import { useReducedMotion } from 'framer-motion';
 import type { OrderLine, RoundView, StateResponse } from './shared/types';
 
-type Tab = 'order' | 'board' | 'result';
+type Tab = 'order' | 'board' | 'race';
 
 const isHostPath = () => window.location.pathname.replace(/\/+$/, '') === '/host';
 
@@ -31,16 +31,23 @@ function Participant() {
   });
   const [tab, setTab] = useState<Tab>('order');
   const { state, setState, error, retry } = usePolledState(deviceId, null);
-  const [reveal, setReveal] = useState(false);
+  const [raceOpen, setRaceOpen] = useState(false);
+  const reduce = useReducedMotion();
 
   const round = state?.round ?? null;
 
-  // Show the draw animation once per browser per draw; reloading shows the result directly.
+  // Each device plays a race once (new race = new play). Reloading shows the result, with a replay button.
+  // Reduced motion skips the animation and goes straight to the result.
   useEffect(() => {
-    if (round?.status === 'DRAWN' && round.drawnAt && round.payers && !hasPlayed(round.id, round.drawnAt)) {
-      setReveal(true);
+    if (!round?.race) return;
+    const createdAt = round.race.createdAt;
+    if (hasPlayed(round.id, createdAt)) return;
+    if (reduce) {
+      markPlayed(round.id, createdAt);
+      return;
     }
-  }, [round?.id, round?.status, round?.drawnAt, round?.payers]); // eslint-disable-line react-hooks/exhaustive-deps
+    setRaceOpen(true);
+  }, [round?.id, round?.race?.createdAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choose = (name: string) => {
     setMyName(name);
@@ -76,7 +83,7 @@ function Participant() {
             </Card>
 
             <nav aria-label="Sections" className="glass grid grid-cols-3 gap-1 p-1">
-              {(['order', 'board', 'result'] as Tab[]).map((t) => (
+              {(['order', 'board', 'race'] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
@@ -84,7 +91,7 @@ function Participant() {
                   className={`min-h-[44px] rounded-2xl text-sm font-semibold sm:text-base ${tab === t ? 'bg-amber-300 text-[#2b1a0c]' : 'text-white hover:bg-white/10'}`}
                   onClick={() => setTab(t)}
                 >
-                  {t === 'order' ? 'My order' : t === 'board' ? 'Live board' : 'Result'}
+                  {t === 'order' ? 'My order' : t === 'board' ? 'Live board' : 'Race'}
                 </button>
               ))}
             </nav>
@@ -93,18 +100,14 @@ function Participant() {
               <MyOrder key={`${round.id}:${me}`} state={state!} me={me} deviceId={deviceId} onSaved={setState} />
             )}
             {tab === 'board' && <Board round={round} />}
-            {tab === 'result' &&
-              (round.status === 'DRAWN' && round.payers ? (
-                <Result round={round} />
-              ) : (
-                <Card>
-                  <p className="font-semibold">Payers have not been drawn yet.</p>
-                  <p className="text-white/85">
-                    Total so far: {formatVND(round.total)} · {round.submitted}/11 submitted
-                  </p>
-                  <p className="text-white/85">Remaining after Mr. Kim: {formatVND(computeSplit(round.total).remaining)}</p>
-                </Card>
-              ))}
+            {tab === 'race' && (
+              <RaceTab
+                round={round}
+                deviceId={deviceId}
+                onStarted={setState}
+                onReplay={() => setRaceOpen(true)}
+              />
+            )}
           </>
         )}
 
@@ -113,14 +116,14 @@ function Participant() {
         </footer>
       </main>
 
-      {reveal && round?.payers && round.drawnAt && (
-        <Wheel
-          payers={round.payers}
-          amounts={[computeSplit(round.total).payer1, computeSplit(round.total).payer2]}
+      {raceOpen && round?.race && (
+        <RaceOverlay
+          race={round.race}
+          amounts={[round.bill.payer1, round.bill.payer2]}
           onDone={() => {
-            markPlayed(round.id, round.drawnAt!);
-            setReveal(false);
-            setTab('result');
+            markPlayed(round.id, round.race!.createdAt);
+            setRaceOpen(false);
+            setTab('race');
           }}
         />
       )}

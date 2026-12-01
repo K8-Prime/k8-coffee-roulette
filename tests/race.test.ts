@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import { PARTICIPANTS, KIM, POOL } from '../src/shared/participants';
+import { ANIMAL_BY_NAME, animalFor } from '../src/shared/animals';
+import { RACERS, buildRaceScript, isPermutation, progressAt } from '../src/shared/race';
+import { cryptoRandomInt, shuffle } from '../server/draw';
+import { startRaceCore, type RaceStore } from '../server/race';
+import type { OrderRow, RaceRow, RoundRow } from '../server/view';
+import type { Overrides } from '../src/shared/pricing';
+
+// A deterministic "random" source for tests: cycles through values below n.
+const seq = (values: number[]) => {
+  let i = 0;
+  return (n: number) => values[i++ % values.length] % n;
+};
+
+const orderFor = (names: readonly string[]): OrderRow[] =>
+  names.map((person) => ({ person, device_id: 'd', items: [], no_drink: true, updated_at: '2026-12-01T00:00:00Z' }));
+
+/** In-memory store. claimRace is check-and-set in one step, like the single SQL statement in db.ts. */
+function fakeStore(opts: { submitted?: readonly string[]; status?: RoundRow['status'] } = {}) {
+  const round: RoundRow = {
+    id: 'r1', title: 'Test', status: opts.status ?? 'OPEN', created_at: '2026-12-01T00:00:00Z',
+    locked_at: null, drawn_at: null, payer1: null, payer2: null,
+  };
+  const orders = orderFor(opts.submitted ?? PARTICIPANTS);
+  const state: { races: RaceRow[]; round: RoundRow } = { races: [], round };
+  const pause = () => new Promise<void>((r) => setTimeout(r, 0)); // lets concurrent calls interleave
+  const store: RaceStore = {
+    async getCurrentRound() { await pause(); return { ...state.round }; },
+    async getRace(roundId) { await pause(); return state.races.find((r) => r.round_id === roundId) ?? null; },
+    async getOrders() { await pause(); return orders; },
+    async getOverrides(): Promise<Overrides> { return {}; },
+    async claimRace(claim) {
+      await pause();
+      if (state.races.length > 0 || !['OPEN', 'LOCKED'].includes(state.round.status)) return false;
+      state.races.push({ round_id: claim.roundId, finish_order: claim.finishOrder, script: claim.script, created_at: 'now' });
+      state.round = { ...state.round, status: 'DRAWN', payer1: claim.finishOrder[0], payer2: claim.finishOrder[1] };
+      return true;
+    },
+  };
+  return { store, state };
+}
+
+describe('racers and animals', () => {
+  it('Mr. Kim never races; 10 unique racers', () => {
+    expect(RACERS).not.toContain(KIM);
+    expect(RACERS).toHaveLength(10);
+    expect(new Set(RACERS).size).toBe(10);
+    expect([...RACERS]).toEqual([...POOL]);
+  });
+
+  it('every participant has a unique animal', () => {
+    const animals = PARTICIPANTS.map((p) => animalFor(p));
+    expect(new Set(animals).size).toBe(PARTICIPANTS.length);
+    expect(Object.keys(ANIMAL_BY_NAME)).toHaveLength(PARTICIPANTS.length);
+  });
+});
+
+describe('finishing order', () => {
+  it('uniform shuffle of the racers is a permutation', () => {
+    for (let k = 0; k < 200; k++) {
+      const order = shuffle(RACERS, cryptoRandomInt);
+      expect(isPermutation(order)).toBe(true);
+    }
+  });
+
+  it('rejects an order that is not a permutation of the racers', () => {
+    expect(() => buildRaceScript([...RACERS.slice(0, 9), KIM], 1)).toThrow();
+    expect(() => buildRaceScript([...RACERS, RACERS[0]], 1)).toThrow();
+  });
+
+  it('payers are the first two of the stored order', async () => {
+    const { store, state } = fakeStore();
+    const result = await startRaceCore(store, { randomInt: seq([3, 7, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5]) });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(state.races[0].finish_order.slice(0, 2)).toEqual([state.round.payer1, state.round.payer2]);
+    expect(state.round.status).toBe('DRAWN');
+  });
+});
+
+describe('starting the race', () => {
+  it('is rejected when fewer than 11 people have submitted', async () => {
+    const { store, state } = fakeStore({ submitted: PARTICIPANTS.slice(0, 10) });
+    const result = await startRaceCore(store);
+    expect(result).toEqual({ ok: false, status: 409, error: 'Waiting for 1 more person' });
+    expect(state.races).toHaveLength(0);
+    expect(state.round.status).toBe('OPEN');
+  });
+
+  it('concurrent start requests create exactly one race', async () => {
+    const { store, state } = fakeStore();
+    const [a, b, c] = await Promise.all([startRaceCore(store), startRaceCore(store), startRaceCore(store)]);
+    expect(state.races).toHaveLength(1);
+    expect(a.ok && b.ok && c.ok).toBe(true);
+    const created = [a, b, c].filter((r) => r.ok && r.created);
+    expect(created).toHaveLength(1);
+    // Everyone gets the same race back.
+    const orders = [a, b, c].map((r) => (r.ok ? r.race.finish_order.join('|') : ''));
+    expect(new Set(orders).size).toBe(1);
+  });
+
+  it('an existing race is returned, never re-drawn', async () => {
+    const { store, state } = fakeStore();
+    const first = await startRaceCore(store);
+    const again = await startRaceCore(store);
+    expect(first.ok && again.ok && !again.created).toBe(true);
+    expect(state.races).toHaveLength(1);
+  });
+
+  it('a round drawn without a race (legacy) cannot be started again', async () => {
+    const { store } = fakeStore({ status: 'DRAWN' });
+    const result = await startRaceCore(store);
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('replay is deterministic', () => {
+  it('the same order and seed always give the same script', () => {
+    const order = shuffle(RACERS, cryptoRandomInt);
+    expect(buildRaceScript(order, 424242)).toEqual(buildRaceScript(order, 424242));
+  });
+
+  it('sorting lanes by finish time gives back the stored finishing order', () => {
+    const order = shuffle(RACERS, cryptoRandomInt);
+    const script = buildRaceScript(order, 99);
+    const byTime = [...script.lanes].sort((a, b) => a.finishMs - b.finishMs).map((l) => l.name);
+    expect(byTime).toEqual(order);
+    expect(script.lanes.map((l) => l.name)).toEqual(order);
+  });
+
+  it('every lane is monotonic, starts at 0 and reaches exactly 1 at its finish', () => {
+    const script = buildRaceScript(RACERS, 7);
+    for (const lane of script.lanes) {
+      expect(progressAt(lane, 0)).toBe(0);
+      expect(progressAt(lane, lane.finishMs)).toBe(1);
+      let prev = -1;
+      for (let t = 0; t <= script.totalMs; t += 50) {
+        const p = progressAt(lane, t);
+        expect(p).toBeGreaterThanOrEqual(prev);
+        prev = p;
+      }
+    }
+  });
+});

@@ -1,6 +1,6 @@
 # K8 Coffee Roulette ☕
 
-Ứng dụng đặt cà phê chung cho văn phòng: mỗi người tự chọn tên và đặt đồ uống, cả nhóm thấy hóa đơn chung theo thời gian thực. Ông Kim luôn trả cố định 500.000 ₫; vòng quay chọn 2 người trả phần còn lại.
+Ứng dụng đặt cà phê chung cho văn phòng: mỗi người tự chọn tên và đặt đồ uống, cả nhóm thấy hóa đơn chung theo thời gian thực. Ông Kim luôn trả cố định 500.000 ₫; cuộc đua động vật chọn 2 người trả phần còn lại (người về đích thứ nhất và thứ hai).
 
 ## Thông tin dự án
 
@@ -18,7 +18,7 @@ Gửi link trang chủ vào nhóm Zalo/Kakao. Mỗi người mở link trên đi
 
 1. Mở `/host`, nhập mã PIN (biến môi trường `HOST_PIN` trên Vercel).
 2. Sai PIN quá 5 lần trong 1 phút sẽ bị khóa tạm 1 phút.
-3. Host có thể: khóa/mở khóa đơn (**Lock round** / **Unlock orders**), quay thăm (**Draw payers**), hủy kết quả quay (**Reset draw**), sửa hoặc xóa đơn của bất kỳ ai, và sửa giá.
+3. Host có thể: khóa/mở khóa đơn (**Lock round** / **Unlock orders**), hủy cuộc đua (**Reset race**, để đua lại từ đầu), sửa hoặc xóa đơn của bất kỳ ai, và sửa giá.
 
 ## Bắt đầu vòng mới
 

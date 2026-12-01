@@ -1,3 +1,5 @@
+import type { RaceScript } from './race.js';
+
 export type SizeKey = 'S' | 'T' | 'G' | 'V' | 'SOLO' | 'DOPPIO';
 export type RoundStatus = 'OPEN' | 'LOCKED' | 'DRAWN';
 export type PersonStatus = 'waiting' | 'ordered' | 'nodrink';
@@ -35,6 +37,13 @@ export interface BillView {
   invariantOk: boolean;
 }
 
+export interface RaceView {
+  createdAt: string;
+  /** Full finishing order, index 0 = Payer 1, index 1 = Payer 2. */
+  finishOrder: string[];
+  script: RaceScript;
+}
+
 export interface RoundView {
   id: string;
   title: string;
@@ -49,6 +58,7 @@ export interface RoundView {
   total: number;
   bill: BillView;
   overrides: Record<string, number>;
+  race: RaceView | null;
 }
 
 export interface StateResponse {

@@ -1,10 +1,10 @@
 // Use-cases shared by the /api handlers. Keeps handlers thin.
-import { getCurrentRound, getOrders, getOverrides, getRound, isUuid, listRounds, saveOrder, saveSnapshot, transition, createRound, defaultTitle, setOverride, deleteOverride, deleteAllOverrides } from './db.js';
+import { getCurrentRound, getOrders, getOverrides, getRound, getRace, claimRace, resetRace, isUuid, listRounds, saveOrder, saveSnapshot, transition, createRound, defaultTitle, setOverride, deleteOverride, deleteAllOverrides } from './db.js';
 import { buildRoundView } from './view.js';
-import { priceLine, validateOrderBody } from './validate.js';
-import { pickTwoPayers } from './draw.js';
+import { validateOrderBody } from './validate.js';
+import { buildSnapshots, startRaceCore, type RaceStore } from './race.js';
 import { editablePrices } from '../src/shared/pricing.js';
-import type { StateResponse, PricedLine } from '../src/shared/types.js';
+import type { StateResponse } from '../src/shared/types.js';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -21,10 +21,10 @@ export async function loadState(deviceId: string | null, roundId?: string | null
     if (!found) throw new HttpError(404, 'Round not found');
     round = found;
   }
-  const [orders, overrides, rounds] = await Promise.all([getOrders(round.id), getOverrides(), listRounds()]);
+  const [orders, overrides, rounds, race] = await Promise.all([getOrders(round.id), getOverrides(), listRounds(), getRace(round.id)]);
   return {
     serverTime: new Date().toISOString(),
-    round: buildRoundView(round, orders, overrides, deviceId, round.id === current.id),
+    round: buildRoundView(round, orders, overrides, deviceId, round.id === current.id, race),
     history: rounds.map((r) => ({
       id: r.id,
       title: r.title,
@@ -55,13 +55,30 @@ export async function submitOrder(body: unknown): Promise<StateResponse> {
   return loadState(parsed.value.deviceId);
 }
 
+const raceStore: RaceStore = {
+  getCurrentRound,
+  getRace,
+  getOrders,
+  getOverrides,
+  claimRace,
+};
+
+/** Any participant can start the race. Returns the existing race if there is one. */
+export async function startRace(body: unknown): Promise<StateResponse> {
+  const b = (typeof body === 'object' && body !== null ? body : {}) as { roundId?: unknown; deviceId?: unknown };
+  const roundId = typeof b.roundId === 'string' ? b.roundId : null;
+  const deviceId = typeof b.deviceId === 'string' ? b.deviceId : null;
+  const result = await startRaceCore(raceStore, { roundId });
+  if (!result.ok) throw new HttpError(result.status, result.error);
+  return loadState(deviceId);
+}
+
 export type HostAction =
   | { action: 'verify' }
   | { action: 'setOrder'; person: string; noDrink?: boolean; items?: unknown }
   | { action: 'lock' }
   | { action: 'unlock' }
-  | { action: 'draw' }
-  | { action: 'resetDraw' }
+  | { action: 'resetRace' }
   | { action: 'setPrice'; key: string; price: number | null }
   | { action: 'resetPrices' }
   | { action: 'newRound'; title?: string };
@@ -103,14 +120,7 @@ export async function runHostAction(input: unknown): Promise<StateResponse> {
       // Snapshot priced lines first; OPEN rounds ignore the snapshot, so a failure here is harmless.
       const overrides = await getOverrides();
       const orders = await getOrders(current.id);
-      const snapshots = orders
-        .filter((o) => !o.no_drink)
-        .map((o) => {
-          const items = (typeof o.items === 'string' ? JSON.parse(o.items) : o.items) as PricedLine[];
-          const priced = items.map(({ linePrice: _old, ...line }) => ({ ...line, linePrice: priceLine(line, overrides) }));
-          return { person: o.person, items: JSON.stringify(priced) };
-        });
-      await saveSnapshot(current.id, snapshots);
+      await saveSnapshot(current.id, buildSnapshots(orders, overrides));
       if (!(await transition(current.id, 'OPEN', 'LOCKED'))) throw new HttpError(409, 'Round is not open');
       break;
     }
@@ -119,17 +129,8 @@ export async function runHostAction(input: unknown): Promise<StateResponse> {
       if (!(await transition(current.id, 'LOCKED', 'OPEN'))) throw new HttpError(409, 'Round is not locked');
       break;
 
-    case 'draw': {
-      if (current.status !== 'LOCKED') throw new HttpError(409, 'Lock the round before drawing');
-      const [p1, p2] = pickTwoPayers();
-      if (!(await transition(current.id, 'LOCKED', 'DRAWN', { payer1: p1, payer2: p2 }))) {
-        throw new HttpError(409, 'Round is not locked');
-      }
-      break;
-    }
-
-    case 'resetDraw':
-      if (!(await transition(current.id, 'DRAWN', 'LOCKED'))) throw new HttpError(409, 'No draw to reset');
+    case 'resetRace':
+      if (!(await resetRace(current.id))) throw new HttpError(409, 'No race to reset');
       break;
 
     case 'setPrice': {

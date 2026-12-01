@@ -18,6 +18,7 @@ const roundWith = (total: number, drawn = false): RoundView =>
     total,
     bill: { ...computeSplit(total), payer1: 0, payer2: 0 },
     overrides: {},
+    race: null,
   }) as RoundView;
 
 describe('surplus below 500,000', () => {

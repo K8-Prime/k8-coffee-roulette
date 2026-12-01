@@ -3,6 +3,7 @@ import { PARTICIPANTS } from '../src/shared/participants.js';
 import { computeSplit } from '../src/shared/calc.js';
 import type { Overrides } from '../src/shared/pricing.js';
 import type { PersonStatus, PersonView, PricedLine, RoundStatus, RoundView, OrderLine } from '../src/shared/types.js';
+import type { RaceScript } from '../src/shared/race.js';
 import { priceLine } from './validate.js';
 
 export interface RoundRow {
@@ -29,12 +30,20 @@ const asLines = (items: unknown): PricedLine[] => {
   return Array.isArray(parsed) ? (parsed as PricedLine[]) : [];
 };
 
+export interface RaceRow {
+  round_id: string;
+  finish_order: string[];
+  script: RaceScript;
+  created_at: string;
+}
+
 export function buildRoundView(
   round: RoundRow,
   orders: OrderRow[],
   overrides: Overrides,
   viewerDeviceId: string | null,
   current: boolean,
+  race: RaceRow | null = null,
 ): RoundView {
   const byPerson = new Map(orders.map((o) => [o.person, o]));
   // After LOCKED, bills use the snapshot stored in items so later price edits do not change them.
@@ -83,5 +92,6 @@ export function buildRoundView(
     total,
     bill: { ...bill, payer1: payers ? bill.payer1 : 0, payer2: payers ? bill.payer2 : 0 },
     overrides,
+    race: race ? { createdAt: race.created_at, finishOrder: race.finish_order, script: race.script } : null,
   };
 }
