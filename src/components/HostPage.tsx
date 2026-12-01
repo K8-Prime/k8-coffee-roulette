@@ -168,11 +168,18 @@ function Console({ pin, state, setState, setViewId, error, retry, onAuthLost }: 
           )}
         </div>
 
-        {round.payers && (
-          <p className="rounded-2xl bg-white/10 px-4 py-3">
-            Payers: <strong>{round.payers[0]}</strong> {formatVND(split.payer1)} · <strong>{round.payers[1]}</strong> {formatVND(split.payer2)}
-          </p>
-        )}
+        <p className="rounded-2xl bg-white/10 px-4 py-3">
+          {round.payers ? (
+            <>
+              Payers: <strong>{round.payers[0]}</strong> {formatVND(split.payer1)} · <strong>{round.payers[1]}</strong> {formatVND(split.payer2)}
+            </>
+          ) : (
+            'Payers: not drawn yet'
+          )}
+          {split.surplus > 0 && (
+            <span className="block">Surplus from Mr. Kim: <strong className="tabular-nums">{formatVND(split.surplus)}</strong></span>
+          )}
+        </p>
 
         {round.current && (
           <div className="flex flex-wrap gap-2">
