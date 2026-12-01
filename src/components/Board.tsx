@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { formatVND } from '../shared/calc';
 import { SIZE_LABEL, findAddon, findDrink } from '../shared/menu';
 import type { PersonView, RoundView } from '../shared/types';
-import { CountUp, Modal } from './ui';
+import { CountUp } from './ui';
 
 const STATUS_UI = {
   waiting: { label: 'Waiting', cls: 'border border-[#262329]/15 text-[#6b6770]', Icon: Clock },
@@ -80,22 +80,20 @@ function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
 
 interface CardProps {
   p: PersonView;
-  mine: boolean;
-  claimable: boolean;
   canOrder: boolean;
   busy: boolean;
-  onAsk: () => void;
   onOrder: () => void;
   onNoDrink: () => void;
   host?: HostBoardActions;
 }
 
-function PersonCard({ p, mine, claimable, canOrder, busy, onAsk, onOrder, onNoDrink, host }: CardProps) {
+function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host }: CardProps) {
   const ui = STATUS_UI[p.status];
   const reduce = useReducedMotion();
+  const hasOrder = p.status !== 'waiting';
   return (
     <motion.article
-      className={`glass flex flex-col gap-3 p-4 sm:p-5 ${mine ? 'ring-2 ring-[#f5645a]' : ''}`}
+      className="glass flex flex-col gap-3 p-4 sm:p-5"
       whileHover={reduce ? undefined : { y: -5 }}
       transition={{ type: 'spring', stiffness: 300, damping: 24 }}
       aria-label={p.name}
@@ -105,20 +103,11 @@ function PersonCard({ p, mine, claimable, canOrder, busy, onAsk, onOrder, onNoDr
           {initials(p.name)}
         </div>
         <div className="min-w-0 flex-1">
-          {claimable ? (
-            <button type="button" className="max-w-full truncate text-left font-bold underline-offset-4 hover:underline" onClick={onAsk}>
-              {p.name}
-            </button>
-          ) : (
-            <p className="truncate font-bold">{p.name}</p>
-          )}
-          <div className="mt-1 flex flex-wrap items-center gap-1">
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${ui.cls}`}>
-              <ui.Icon className="size-3" aria-hidden="true" />
-              {ui.label}
-            </span>
-            {mine && <span className="rounded-full bg-[#f5645a] px-2 py-0.5 text-xs font-bold text-white">You</span>}
-          </div>
+          <p className="truncate font-bold">{p.name}</p>
+          <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${ui.cls}`}>
+            <ui.Icon className="size-3" aria-hidden="true" />
+            {ui.label}
+          </span>
         </div>
         {host && host.canEdit && <HostMenu p={p} host={host} />}
       </div>
@@ -142,51 +131,34 @@ function PersonCard({ p, mine, claimable, canOrder, busy, onAsk, onOrder, onNoDr
       )}
 
       <div className="mt-auto flex items-center justify-between border-t border-[#262329]/10 pt-2 text-sm">
-        <span className="text-[#6b6770]">{p.updatedAt ? `Edited ${timeOf(p.updatedAt)}` : ''}</span>
+        <span className="text-[#6b6770]">{hasOrder && p.updatedAt ? `Last edited ${timeOf(p.updatedAt)}` : ''}</span>
         <span className="font-bold tabular-nums">{formatVND(p.subtotal)}</span>
       </div>
 
-      {mine && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-primary min-h-[44px] flex-1" disabled={!canOrder || busy} onClick={onOrder}>
-            {p.status === 'waiting' ? 'Order' : 'Edit order'}
-          </button>
-          <button type="button" className="btn min-h-[44px] flex-1" disabled={!canOrder || busy || p.status === 'nodrink'} onClick={onNoDrink}>
-            No drink
-          </button>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary min-h-[44px] flex-1" disabled={!canOrder || busy} onClick={onOrder}>
+          {hasOrder ? 'Edit order' : 'Order'}
+        </button>
+        <button type="button" className="btn min-h-[44px] flex-1" disabled={!canOrder || busy || p.status === 'nodrink'} onClick={onNoDrink}>
+          No drink
+        </button>
+      </div>
     </motion.article>
   );
 }
 
 interface BoardProps {
   round: RoundView;
-  /** This device's name, or null if this device has not claimed one yet. */
-  me: string | null;
+  /** Whether orders can be placed now (round OPEN and current). */
   canOrder: boolean;
   busy: boolean;
-  onClaim: (name: string) => void;
-  onOrder: () => void;
-  onNoDrink: () => void;
+  onOrder: (name: string) => void;
+  onNoDrink: (name: string) => void;
   host?: HostBoardActions;
 }
 
-/** Order board: one card per person. Everyone orders from their own card. */
-export default function Board({ round, me, canOrder, busy, onClaim, onOrder, onNoDrink, host }: BoardProps) {
-  const [askFor, setAskFor] = useState<string | null>(null);
-  const [warnFor, setWarnFor] = useState<string | null>(null);
-  const claimable = me === null;
-
-  const confirmClaim = (name: string) => {
-    const person = round.people.find((p) => p.name === name);
-    setAskFor(null);
-    if (person?.claimedByOther) setWarnFor(name);
-    else onClaim(name);
-  };
-
-  const warned = warnFor ? round.people.find((p) => p.name === warnFor) : undefined;
-
+/** Order board: one card per person. Anyone can order for any person from that person's card. */
+export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host }: BoardProps) {
   return (
     <div className="space-y-4">
       <div className="rounded-[24px] bg-gradient-to-br from-[#d9443a] to-[#f8928a] p-5 text-white shadow-[0_14px_30px_rgba(217,68,58,0.25)]">
@@ -197,52 +169,19 @@ export default function Board({ round, me, canOrder, busy, onClaim, onOrder, onN
         <p className="mt-1 font-semibold" aria-live="polite">{round.submitted}/11 submitted</p>
       </div>
 
-      {claimable && (
-        <p className="px-1 text-sm text-[#6b6770]">Tap your name on your card to pick who you are. You are remembered on this device.</p>
-      )}
-
       <div className="grid gap-3 sm:grid-cols-2">
         {round.people.map((p) => (
           <PersonCard
             key={p.name}
             p={p}
-            mine={me === p.name}
-            claimable={claimable && round.current}
-            canOrder={canOrder}
+            canOrder={canOrder && round.current}
             busy={busy}
-            onAsk={() => setAskFor(p.name)}
-            onOrder={onOrder}
-            onNoDrink={onNoDrink}
+            onOrder={() => onOrder(p.name)}
+            onNoDrink={() => onNoDrink(p.name)}
             host={host && round.current ? host : undefined}
           />
         ))}
       </div>
-
-      {askFor && (
-        <Modal title={`Are you ${askFor}?`} onClose={() => setAskFor(null)}>
-          <p className="mb-4 text-[#6b6770]">Your choice is remembered on this device.</p>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary min-h-[44px] flex-1" onClick={() => confirmClaim(askFor)}>Yes, that's me</button>
-            <button className="btn min-h-[44px] flex-1" onClick={() => setAskFor(null)}>Not me</button>
-          </div>
-        </Modal>
-      )}
-
-      {warned && (
-        <Modal title="Already ordered from another device" onClose={() => setWarnFor(null)}>
-          <p className="mb-2">
-            {warned.name} was last edited from another device
-            {warned.updatedAt ? ` at ${new Date(warned.updatedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}.
-          </p>
-          <p className="mb-4 font-semibold">Already ordered from another device — continue?</p>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary min-h-[44px] flex-1" onClick={() => { const n = warned.name; setWarnFor(null); onClaim(n); }}>
-              Continue
-            </button>
-            <button className="btn min-h-[44px] flex-1" onClick={() => setWarnFor(null)}>Cancel</button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

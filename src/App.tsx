@@ -8,9 +8,8 @@ import Receipt from './components/Receipt';
 import SectionNav from './components/SectionNav';
 import { EditPersonDrawer, HistoryDrawer, HostBar, PinDialog, PricesDrawer, type HostAct } from './components/HostPanel';
 import { ApiError, friendlyError, hostAction, startRace, submitOrder } from './lib/api';
-import { getDeviceId, getMyName, saveDraft, setMyName } from './lib/storage';
+import { getDeviceId, saveDraft } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
-import { PARTICIPANTS } from './shared/participants';
 import type { RaceOptions } from './shared/eligibility';
 import type { RoundView } from './shared/types';
 
@@ -40,12 +39,8 @@ const isHostPath = () => window.location.pathname.replace(/\/+$/, '') === '/host
 
 export default function App() {
   const [deviceId] = useState(() => getDeviceId());
-  // This device's name: set once by tapping your own card on the order board.
-  const [me, setMe] = useState<string | null>(() => {
-    const saved = getMyName();
-    return saved && (PARTICIPANTS as readonly string[]).includes(saved) ? saved : null;
-  });
-  const [orderOpen, setOrderOpen] = useState(false);
+  // The person whose order drawer is open (anyone can order for anyone).
+  const [orderFor, setOrderFor] = useState<string | null>(null);
   const [orderErr, setOrderErr] = useState<string | null>(null);
   const [orderBusy, setOrderBusy] = useState(false);
   // Past rounds are read-only views selected from History.
@@ -137,28 +132,16 @@ export default function App() {
     );
   };
 
-  /** Tapping your own card's name on the order board: remember it on this device. */
-  const claim = (name: string) => {
-    setMyName(name);
-    setMe(name);
-  };
-
-  const changeName = () => {
-    setMyName(null);
-    setMe(null);
-    setOrderOpen(false);
-  };
-
-  /** "No drink" on your own card: saved straight away, same endpoint as the order editor. */
-  const quickNoDrink = async () => {
-    if (!round || !me) return;
+  /** "No drink" on a person's card: saved straight away, same endpoint as the order editor. */
+  const quickNoDrink = async (name: string) => {
+    if (!round) return;
     setOrderBusy(true);
     setOrderErr(null);
     try {
-      const next = await submitOrder({ person: me, deviceId, items: [], noDrink: true, roundId: round.id });
-      saveDraft(round.id, me, null);
+      const next = await submitOrder({ person: name, deviceId, items: [], noDrink: true, roundId: round.id });
+      saveDraft(round.id, name, null);
       setState(next);
-      setNotice(`${me}: no drink saved`);
+      setNotice(`${name}: no drink saved`);
     } catch (e) {
       setOrderErr(friendlyError(e));
     } finally {
@@ -190,19 +173,7 @@ export default function App() {
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               K8 <span className="text-[#c93a31]">Coffee</span> Roulette
             </h1>
-            {round && (
-              <p className="truncate text-sm text-[#6b6770]">
-                {round.title}
-                {me && (
-                  <>
-                    {' · '}Ordering as <strong className="text-[#262329]">{me}</strong>{' · '}
-                    <button type="button" className="font-semibold text-[#c93a31] underline-offset-4 hover:underline" onClick={changeName}>
-                      Not you? Change
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
+            {round && <p className="truncate text-sm text-[#6b6770]">{round.title}</p>}
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#262329] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
             <span className="size-2 rounded-full bg-[#f5645a]" aria-hidden="true" />
@@ -275,12 +246,10 @@ export default function App() {
                 {orderErr && <ErrorBox>{orderErr}</ErrorBox>}
                 <Board
                   round={round}
-                  me={me}
                   canOrder={round.status === 'OPEN' && round.current}
                   busy={orderBusy}
-                  onClaim={claim}
-                  onOrder={() => setOrderOpen(true)}
-                  onNoDrink={quickNoDrink}
+                  onOrder={(name) => setOrderFor(name)}
+                  onNoDrink={(name) => void quickNoDrink(name)}
                   host={pin && round.current ? {
                     canEdit: round.status !== 'DRAWN',
                     busy,
@@ -304,10 +273,17 @@ export default function App() {
         </footer>
       </main>
 
-      {round && me && <SectionNav />}
+      {round && <SectionNav />}
 
-      {orderOpen && me && state && round && (
-        <OrderDrawer state={state} me={me} deviceId={deviceId} onSaved={setState} onClose={() => setOrderOpen(false)} />
+      {orderFor && state && round && (
+        <OrderDrawer
+          key={orderFor}
+          state={state}
+          person={orderFor}
+          deviceId={deviceId}
+          onSaved={setState}
+          onClose={() => setOrderFor(null)}
+        />
       )}
 
       {pinOpen && !pin && (
