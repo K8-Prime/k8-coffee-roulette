@@ -1,43 +1,74 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Coffee } from 'lucide-react';
-import { Background, Card, ErrorBox, StatusBanner } from './components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Coffee, Lock, Unlock } from 'lucide-react';
+import { useReducedMotion } from 'framer-motion';
+import { Background, ErrorBox, Reveal } from './components/ui';
 import NamePicker from './components/NamePicker';
-import OrderEditor from './components/OrderEditor';
+import MyOrder from './components/MyOrder';
 import Board from './components/Board';
-import RaceTab from './components/RaceTab';
+import RaceCard from './components/RaceCard';
 import RaceOverlay from './components/RaceOverlay';
-import HostPage from './components/HostPage';
-import { friendlyError, submitOrder } from './lib/api';
-import { getDeviceId, getMyName, setMyName, loadDraft, saveDraft, hasPlayed, markPlayed, type Draft } from './lib/storage';
+import Receipt from './components/Receipt';
+import SectionNav from './components/SectionNav';
+import { EditPersonDrawer, HistoryDrawer, HostBar, PinDialog, PricesDrawer, type HostAct } from './components/HostPanel';
+import { ApiError, friendlyError, hostAction, startRace } from './lib/api';
+import { getDeviceId, getMyName, setMyName, hasPlayed, markPlayed } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
 import { PARTICIPANTS } from './shared/participants';
-import { useReducedMotion } from 'framer-motion';
-import type { OrderLine, RoundView, StateResponse } from './shared/types';
+import type { RoundView } from './shared/types';
 
-type Tab = 'order' | 'board' | 'race';
+const HOST_KEY = 'k8-host-pin';
+/** Host mode ends after this long without any interaction. */
+const IDLE_MS = 30 * 60 * 1000;
+
+function readPin(): string | null {
+  try {
+    return sessionStorage.getItem(HOST_KEY);
+  } catch {
+    return null;
+  }
+}
+function storePin(pin: string | null) {
+  try {
+    if (pin) sessionStorage.setItem(HOST_KEY, pin);
+    else sessionStorage.removeItem(HOST_KEY);
+  } catch {
+    /* storage blocked: host mode simply needs the PIN again after a reload */
+  }
+}
+
+type OpenDrawer = { kind: 'edit'; name: string } | { kind: 'prices' } | { kind: 'history' } | null;
 
 const isHostPath = () => window.location.pathname.replace(/\/+$/, '') === '/host';
 
 export default function App() {
-  if (isHostPath()) return <HostPage />;
-  return <Participant />;
-}
-
-function Participant() {
   const [deviceId] = useState(() => getDeviceId());
   const [me, setMe] = useState<string | null>(() => {
     const saved = getMyName();
     return saved && (PARTICIPANTS as readonly string[]).includes(saved) ? saved : null;
   });
-  const [tab, setTab] = useState<Tab>('order');
-  const { state, setState, error, retry } = usePolledState(deviceId, null);
+  // Past rounds are read-only views selected from History.
+  const [viewId, setViewId] = useState<string | null>(null);
+  const { state, setState, error, retry } = usePolledState(deviceId, viewId);
   const [raceOpen, setRaceOpen] = useState(false);
   const reduce = useReducedMotion();
 
-  const round = state?.round ?? null;
+  // Host mode: PIN lives in sessionStorage only.
+  const [pin, setPin] = useState<string | null>(readPin);
+  const [pinOpen, setPinOpen] = useState(isHostPath);
+  const [drawer, setDrawer] = useState<OpenDrawer>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [hostErr, setHostErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lastActive = useRef(Date.now());
 
-  // Each device plays a race once (new race = new play). Reloading shows the result, with a replay button.
-  // Reduced motion skips the animation and goes straight to the result.
+  const round: RoundView | null = state?.round ?? null;
+
+  // /host is no longer a page: it redirects here and opens the PIN prompt.
+  useEffect(() => {
+    if (isHostPath()) window.history.replaceState(null, '', '/');
+  }, []);
+
+  // Each device plays a race once. Reloading shows the result with a replay button; reduced motion skips the animation.
   useEffect(() => {
     if (!round?.race) return;
     const createdAt = round.race.createdAt;
@@ -49,72 +80,232 @@ function Participant() {
     setRaceOpen(true);
   }, [round?.id, round?.race?.createdAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Host mode ends after 30 idle minutes.
+  useEffect(() => {
+    if (!pin) return;
+    const touch = () => {
+      lastActive.current = Date.now();
+    };
+    const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
+    events.forEach((ev) => document.addEventListener(ev, touch, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActive.current > IDLE_MS) exitHost('Host mode ended after 30 idle minutes.');
+    }, 30_000);
+    return () => {
+      events.forEach((ev) => document.removeEventListener(ev, touch));
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pin]);
+
+  function exitHost(message: string | null) {
+    storePin(null);
+    setPin(null);
+    setDrawer(null);
+    setHostErr(null);
+    setNotice(message);
+  }
+
+  /** Every host action goes through the same endpoint and PIN check as before. */
+  const runHost: HostAct = async (body, okMsg) => {
+    if (!pin) return false;
+    setBusy(true);
+    setHostErr(null);
+    setNotice(null);
+    try {
+      setState(await hostAction(pin, body));
+      if (okMsg) setNotice(okMsg);
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) exitHost('Wrong PIN, or host mode expired. Unlock again.');
+      else setHostErr(friendlyError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Start race from the header, same endpoint and rules as the participant button. */
+  const hostStartRace = async () => {
+    if (!round) return;
+    setBusy(true);
+    setHostErr(null);
+    setNotice(null);
+    try {
+      setState(await startRace({ roundId: round.id, deviceId }));
+      setNotice('Race started');
+    } catch (e) {
+      setHostErr(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const choose = (name: string) => {
     setMyName(name);
     setMe(name);
   };
 
+  const pillText = !round
+    ? 'Loading…'
+    : round.race
+      ? 'Race finished'
+      : round.status === 'OPEN'
+        ? 'Ordering open'
+        : round.status === 'LOCKED'
+          ? 'Orders locked'
+          : 'Race finished';
+
+  const line = hostErr ? { kind: 'err' as const, text: hostErr } : notice ? { kind: 'ok' as const, text: notice } : null;
+
   return (
     <>
       <Background />
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:px-6">
-        <header className="flex items-center gap-3">
-          <div className="grid size-11 place-items-center rounded-2xl bg-white/15" aria-hidden="true">
+      <main className="mx-auto max-w-[1280px] px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+104px)] sm:px-6 md:pb-10">
+        <header className="flex flex-wrap items-center gap-3 pb-5">
+          <div className="grid size-12 place-items-center rounded-2xl bg-[#262329] text-white" aria-hidden="true">
             <Coffee className="size-6" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-extrabold tracking-tight">K8 Coffee Roulette</h1>
-            {round && <p className="truncate text-sm text-white/85">{round.title}</p>}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              K8 <span className="text-[#c93a31]">Coffee</span> Roulette
+            </h1>
+            {round && <p className="truncate text-sm text-[#6b6770]">{round.title}</p>}
           </div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#262329] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
+            <span className="size-2 rounded-full bg-[#f5645a]" aria-hidden="true" />
+            {pillText}
+          </span>
+          <button
+            type="button"
+            className="btn size-11 min-h-[44px] min-w-[44px] px-0"
+            aria-label={pin ? 'Exit host mode' : 'Enter host mode'}
+            title={pin ? 'Exit host mode' : 'Host mode'}
+            onClick={() => (pin ? exitHost(null) : setPinOpen(true))}
+          >
+            {pin ? <Unlock className="size-5" aria-hidden="true" /> : <Lock className="size-5" aria-hidden="true" />}
+          </button>
         </header>
 
-        <StatusBanner status={round?.status ?? null} error={error} onRetry={retry} />
-
-        {!round && !error && <Card>Loading the current round…</Card>}
+        {!round && !error && <div className="glass p-5">Loading the current round…</div>}
         {!round && error && <ErrorBox>{error}</ErrorBox>}
+        {round && error && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-[#8f2a23]">
+            <span>{error}</span>
+            <button className="btn min-h-[44px]" onClick={retry}>Retry</button>
+          </div>
+        )}
 
-        {round && !me && <NamePicker round={round} onPick={choose} />}
-
-        {round && me && (
+        {round && (
           <>
-            <Card className="flex flex-wrap items-center justify-between gap-2 py-3">
-              <p>Ordering as <strong>{me}</strong></p>
-              <button className="btn min-h-[44px]" onClick={() => { setMyName(null); setMe(null); }}>Change name</button>
-            </Card>
-
-            <nav aria-label="Sections" className="glass grid grid-cols-3 gap-1 p-1">
-              {(['order', 'board', 'race'] as Tab[]).map((t) => (
-                <button
-                  key={t}
-                  role="tab"
-                  aria-selected={tab === t}
-                  className={`min-h-[44px] rounded-2xl text-sm font-semibold sm:text-base ${tab === t ? 'bg-amber-300 text-[#2b1a0c]' : 'text-white hover:bg-white/10'}`}
-                  onClick={() => setTab(t)}
-                >
-                  {t === 'order' ? 'My order' : t === 'board' ? 'Live board' : 'Race'}
-                </button>
-              ))}
-            </nav>
-
-            {tab === 'order' && (
-              <MyOrder key={`${round.id}:${me}`} state={state!} me={me} deviceId={deviceId} onSaved={setState} />
+            {viewId && (
+              <div className="glass mb-4 flex flex-wrap items-center justify-between gap-2 p-4">
+                <p className="font-semibold">Past round (read-only): {round.title}</p>
+                <button className="btn min-h-[44px]" onClick={() => setViewId(null)}>Back to current round</button>
+              </div>
             )}
-            {tab === 'board' && <Board round={round} />}
-            {tab === 'race' && (
-              <RaceTab
-                round={round}
-                deviceId={deviceId}
-                onStarted={setState}
-                onReplay={() => setRaceOpen(true)}
-              />
+
+            {pin && (
+              <Reveal className="mb-4 space-y-2">
+                <HostBar
+                  round={round}
+                  busy={busy}
+                  act={runHost}
+                  startRace={hostStartRace}
+                  onPrices={() => setDrawer({ kind: 'prices' })}
+                  onHistory={() => setDrawer({ kind: 'history' })}
+                  onExit={() => exitHost(null)}
+                />
+                {line && (
+                  <p role={line.kind === 'err' ? 'alert' : 'status'} className={`px-2 text-sm font-semibold ${line.kind === 'err' ? 'text-[#8f2a23]' : 'text-[#6b6770]'}`}>
+                    {line.text}
+                  </p>
+                )}
+              </Reveal>
             )}
+
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {/* My order: left column on desktop; first section on phones */}
+              <Reveal i={0} id="section-order" className="md:col-start-1 md:row-start-1 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+                {!me ? (
+                  <NamePicker round={round} onPick={choose} />
+                ) : (
+                  <MyOrder
+                    key={`${round.id}:${me}`}
+                    state={state!}
+                    me={me}
+                    deviceId={deviceId}
+                    onSaved={setState}
+                    onChangeName={() => { setMyName(null); setMe(null); }}
+                  />
+                )}
+              </Reveal>
+
+              {/* Race: right column on desktop */}
+              <Reveal i={1} id="section-race" className="md:col-span-2 md:col-start-1 md:row-start-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:row-span-1">
+                <RaceCard
+                  round={round}
+                  deviceId={deviceId}
+                  onStarted={setState}
+                  onReplay={() => setRaceOpen(true)}
+                />
+              </Reveal>
+
+              {/* Receipt: below the race on desktop */}
+              <Reveal i={2} id="section-receipt" className="md:col-span-2 md:col-start-1 md:row-start-3 lg:col-span-1 lg:col-start-3 lg:row-start-2">
+                <Receipt round={round} />
+              </Reveal>
+
+              {/* Live board: centre column on desktop */}
+              <Reveal i={3} id="section-board" className="md:col-start-2 md:row-start-1 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+                <div className="mb-3 flex items-end justify-between gap-2">
+                  <h2 className="text-2xl font-extrabold tracking-tight">Live <span className="text-[#c93a31]">board</span></h2>
+                </div>
+                <Board
+                  round={round}
+                  host={pin && round.current ? {
+                    canEdit: round.status !== 'DRAWN',
+                    busy,
+                    onEdit: (name) => setDrawer({ kind: 'edit', name }),
+                    onNoDrink: (name) => void runHost({ action: 'setOrder', person: name, noDrink: true, items: [] }, `Marked ${name} as no drink`),
+                    onRemove: (name) => void runHost({ action: 'setOrder', person: name, noDrink: false, items: [] }, `Removed ${name}'s order`),
+                  } : undefined}
+                />
+              </Reveal>
+            </div>
           </>
         )}
 
-        <footer className="pt-4 text-center text-xs text-white/80">
+        <footer className="pt-8 text-center text-xs text-[#6b6770]">
           Menu prices from Starbucks Vietnam printed menu — verify at store.
         </footer>
       </main>
+
+      {round && me && <SectionNav />}
+
+      {pinOpen && !pin && (
+        <PinDialog
+          onOk={(p, s) => {
+            storePin(p);
+            setPin(p);
+            setState(s);
+            setPinOpen(false);
+            setNotice('Host mode on');
+            lastActive.current = Date.now();
+          }}
+          onClose={() => setPinOpen(false)}
+        />
+      )}
+
+      {pin && round && drawer?.kind === 'edit' && round.people.some((p) => p.name === drawer.name) && (
+        <EditPersonDrawer round={round} name={drawer.name} busy={busy} act={runHost} onClose={() => setDrawer(null)} />
+      )}
+      {pin && round && drawer?.kind === 'prices' && (
+        <PricesDrawer overrides={round.overrides} disabled={busy || !round.current} act={runHost} onClose={() => setDrawer(null)} />
+      )}
+      {pin && round && state && drawer?.kind === 'history' && (
+        <HistoryDrawer state={state} currentId={round.id} onView={(id) => setViewId(id)} onClose={() => setDrawer(null)} />
+      )}
 
       {raceOpen && round?.race && (
         <RaceOverlay
@@ -123,82 +314,9 @@ function Participant() {
           onDone={() => {
             markPlayed(round.id, round.race!.createdAt);
             setRaceOpen(false);
-            setTab('race');
           }}
         />
       )}
     </>
-  );
-}
-
-function MyOrder({ state, me, deviceId, onSaved }: {
-  state: StateResponse; me: string; deviceId: string; onSaved: (s: StateResponse) => void;
-}) {
-  const round: RoundView = state.round;
-  const mine = round.people.find((p) => p.name === me)!;
-  const serverLines: OrderLine[] = useMemo(
-    () => mine.lines.map(({ linePrice: _p, ...l }) => l),
-    [mine.lines],
-  );
-  const serverNoDrink = mine.status === 'nodrink';
-
-  // Draft starts from local draft if any, otherwise from the saved order.
-  const [initial] = useState<Draft>(() => loadDraft(round.id, me) ?? { lines: serverLines, noDrink: serverNoDrink });
-  const [draft, setDraft] = useState<Draft>(initial);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
-
-  const editable = round.status === 'OPEN' && round.current;
-  const dirty =
-    JSON.stringify(draft.lines) !== JSON.stringify(serverLines) || draft.noDrink !== serverNoDrink;
-
-  const handleChange = (lines: OrderLine[], noDrink: boolean) => {
-    const next = { lines, noDrink };
-    setDraft(next);
-    setSaved(null);
-    saveDraft(round.id, me, next);
-  };
-
-  const submit = async (lines: OrderLine[], noDrink: boolean) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const next = await submitOrder({ person: me, deviceId, items: lines, noDrink, roundId: round.id });
-      saveDraft(round.id, me, null);
-      onSaved(next);
-      setSaved('Order saved ✓');
-    } catch (e) {
-      setErr(friendlyError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="space-y-4">
-      {!editable && (
-        <Card>
-          <p className="font-semibold">Orders are locked for this round.</p>
-          <p className="text-white/85">Your order is shown below.</p>
-        </Card>
-      )}
-      {err && <ErrorBox>{err}. Your draft is kept on this device — tap submit to try again.</ErrorBox>}
-      <Card className="space-y-4">
-        <OrderEditor
-          lines={draft.lines}
-          noDrink={draft.noDrink}
-          overrides={state.round.overrides}
-          disabled={!editable}
-          busy={busy}
-          submitLabel={dirty ? 'Submit order' : saved ? 'Order submitted' : 'Submit order'}
-          onChange={handleChange}
-          onSubmit={submit}
-        />
-        <p className="text-center text-sm text-white/85" aria-live="polite">
-          {saved ?? (dirty ? 'Unsaved changes (draft kept on this device)' : mine.status === 'waiting' ? 'Not submitted yet' : '')}
-        </p>
-      </Card>
-    </div>
   );
 }

@@ -20,9 +20,9 @@ interface Props {
 }
 
 const chipBase =
-  'min-h-[44px] rounded-2xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200';
-const chipOff = 'border-white/30 bg-white/10 text-white hover:bg-white/20';
-const chipOn = 'border-amber-200 bg-amber-300 text-[#2b1a0c]';
+  'min-h-[44px] rounded-2xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c93a31]';
+const chipOff = 'border-[#262329]/10 bg-white text-[#262329] hover:bg-[#f4f3f6]';
+const chipOn = 'border-transparent bg-[#262329] text-white';
 
 export function lineSummary(line: OrderLine): string {
   const drink = findDrink(line.drinkId);
@@ -123,7 +123,7 @@ export default function OrderEditor({
 
   const renderAddonGroup = (title: string, items: Addon[]) => (
     <div>
-      <p className="mb-1 text-sm font-semibold text-white/90">{title}</p>
+      <p className="mb-1 text-sm font-semibold text-[#262329]">{title}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((a) => {
           const on = addonIds.includes(a.id);
@@ -148,17 +148,17 @@ export default function OrderEditor({
     <div className="space-y-4">
       {/* Current order lines */}
       <section aria-label="Your drinks" className="space-y-2">
-        {noDrink && <p className="rounded-2xl bg-white/10 px-4 py-3 font-semibold">No drink this time</p>}
-        {!noDrink && lines.length === 0 && <p className="text-white/85">No drinks yet. Pick one below.</p>}
+        {noDrink && <p className="rounded-2xl bg-[#f4f3f6] px-4 py-3 font-semibold">No drink this time</p>}
+        {!noDrink && lines.length === 0 && <p className="text-[#6b6770]">No drinks yet. Pick one below.</p>}
         {lines.map((l, i) => {
           const b = basePrice(l.drinkId, l.size, overrides) ?? 0;
           const a = l.addonIds.reduce((x, id) => x + (addonPrice(id, overrides) ?? 0), 0);
           const price = linePrice(b, a, l.ownTumbler, l.quantity, TUMBLER_DISCOUNT);
           return (
-            <div key={`${l.drinkId}-${i}`} className="flex items-start gap-2 rounded-2xl bg-white/10 p-3">
+            <div key={`${l.drinkId}-${i}`} className="flex items-start gap-2 rounded-2xl bg-[#f4f3f6] p-3">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{l.quantity}× {lineSummary(l)}</p>
-                <p className="text-sm text-white/85">{formatVND(price)}</p>
+                <p className="text-sm text-[#6b6770]">{formatVND(price)}</p>
               </div>
               <button className="btn min-h-[44px] min-w-[44px] px-2" disabled={disabled} aria-label="Edit drink" onClick={() => editLine(i)}>
                 <Pencil className="size-4" aria-hidden="true" />
@@ -276,7 +276,7 @@ export default function OrderEditor({
         {busy ? 'Saving…' : submitLabel}
       </button>
       {!canSubmit && !disabled && !busy && (
-        <p className="text-center text-sm text-white/85">Add a drink or choose “No drink this time”.</p>
+        <p className="text-center text-sm text-[#6b6770]">Add a drink or choose “No drink this time”.</p>
       )}
     </div>
   );

@@ -18,8 +18,8 @@ export default function NamePicker({ round, onPick }: { round: RoundView; onPick
   return (
     <Card className="space-y-4">
       <div>
-        <h2 className="text-xl font-extrabold">Who are you?</h2>
-        <p className="text-white/85">Tap your name. It is remembered on this device.</p>
+        <h2 className="text-2xl font-extrabold tracking-tight">Who are <span className="text-[#c93a31]">you?</span></h2>
+        <p className="text-[#6b6770]">Tap your name. It is remembered on this device.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {PARTICIPANTS.map((name) => {
@@ -29,10 +29,10 @@ export default function NamePicker({ round, onPick }: { round: RoundView; onPick
               key={name}
               type="button"
               onClick={() => choose(name)}
-              className="btn flex min-h-[56px] flex-col items-start justify-center text-left"
+              className="btn flex min-h-[56px] flex-col items-start justify-center rounded-2xl text-left"
             >
               <span>{name}</span>
-              <span className="text-xs font-medium text-white/80">{p ? STATUS_TEXT[p.status] : ''}</span>
+              <span className="text-xs font-medium text-[#6b6770]">{p ? STATUS_TEXT[p.status] : ''}</span>
             </button>
           );
         })}
