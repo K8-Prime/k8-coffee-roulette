@@ -21,6 +21,8 @@ interface Props {
   onChange?: (lines: OrderLine[], noDrink: boolean) => void;
   onSubmit: (lines: OrderLine[], noDrink: boolean) => void;
   extraActions?: ReactNode;
+  /** Start with this drink and size chosen (used by "order from the menu"). */
+  preselect?: { drinkId: string; size: SizeKey };
 }
 
 const chipBase =
@@ -38,14 +40,14 @@ export function lineSummary(line: OrderLine, tumblerLabel = 'Own tumbler'): stri
 
 export default function OrderEditor({
   lines: initialLines, noDrink: initialNoDrink, overrides, disabled, busy, submitLabel, allowEmpty,
-  onChange, onSubmit, extraActions,
+  onChange, onSubmit, extraActions, preselect,
 }: Props) {
   const { t } = useLang();
   const [lines, setLines] = useState<OrderLine[]>(initialLines);
   const [noDrink, setNoDrink] = useState(initialNoDrink);
-  const [cat, setCat] = useState<CategoryId>('coffee');
-  const [drinkId, setDrinkId] = useState<string | null>(null);
-  const [size, setSize] = useState<SizeKey | null>(null);
+  const [cat, setCat] = useState<CategoryId>(() => (preselect ? findDrink(preselect.drinkId)?.category ?? 'coffee' : 'coffee'));
+  const [drinkId, setDrinkId] = useState<string | null>(() => preselect?.drinkId ?? null);
+  const [size, setSize] = useState<SizeKey | null>(() => preselect?.size ?? null);
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [tumbler, setTumbler] = useState(false);
   const [qty, setQty] = useState(1);

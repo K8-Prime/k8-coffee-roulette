@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Coffee, Lock, Unlock } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import MenuPage from './components/MenuPage';
 import { Background, ErrorBox, Reveal, EASE } from './components/ui';
 import Board from './components/Board';
 import OrderDrawer from './components/OrderDrawer';
@@ -15,7 +16,7 @@ import { getDeviceId, saveDraft } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
 import { useLang } from './i18n/react';
 import type { RaceOptions } from './shared/eligibility';
-import type { RoundView } from './shared/types';
+import type { RoundView, SizeKey } from './shared/types';
 
 const HOST_KEY = 'k8-host-pin';
 /** Host mode ends after this long without any interaction. */
@@ -62,6 +63,29 @@ export default function App() {
   const { t, lang } = useLang();
   const [deviceId] = useState(() => getDeviceId());
   const [orderFor, setOrderFor] = useState<string | null>(null);
+  // Drink and size chosen on the menu, for the order drawer to start with.
+  const [orderPre, setOrderPre] = useState<{ drinkId: string; size: SizeKey } | null>(null);
+  // Two pages: the Coffee run (default) and the Menu, which has its own URL hash so it can be shared.
+  const reduce = useReducedMotion();
+  const [page, setPage] = useState<'run' | 'menu'>(() => (window.location.hash === '#menu' ? 'menu' : 'run'));
+  useEffect(() => {
+    const sync = () => setPage(window.location.hash === '#menu' ? 'menu' : 'run');
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('popstate', sync);
+    return () => {
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('popstate', sync);
+    };
+  }, []);
+  const goPage = (next: 'run' | 'menu') => {
+    if (next === 'menu') window.location.hash = 'menu';
+    else window.history.pushState(null, '', window.location.pathname);
+    setPage(next);
+  };
+  const pickFromMenu = (name: string, drinkId: string, size: SizeKey) => {
+    setOrderPre({ drinkId, size });
+    setOrderFor(name);
+  };
   const [orderErr, setOrderErr] = useState<string | null>(null);
   const [orderBusy, setOrderBusy] = useState(false);
   // Past rounds are read-only views selected from History.
@@ -197,6 +221,20 @@ export default function App() {
             </h1>
             {round && <p className="truncate text-sm text-[#5B6B80]">{round.title}</p>}
           </div>
+          <div role="tablist" aria-label={t('tabRun')} className="glass-bar inline-flex gap-1 rounded-full p-1">
+            {(['run', 'menu'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                role="tab"
+                aria-selected={page === p}
+                className={`min-h-[44px] rounded-full px-4 text-sm font-semibold transition-colors ${page === p ? 'bg-[#15283D] text-white' : 'text-[#22344A] hover:bg-white/80'}`}
+                onClick={() => goPage(p)}
+              >
+                {p === 'run' ? t('tabRun') : t('tabMenu')}
+              </button>
+            ))}
+          </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#15283D] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
             <span className="size-2 rounded-full bg-[#66AEDC]" aria-hidden="true" />
             {pillText}
@@ -222,7 +260,9 @@ export default function App() {
           </div>
         )}
 
-        {round && (
+        <AnimatePresence mode="wait">
+        {page === 'run' && round && (
+          <motion.div key="run" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduce ? undefined : { opacity: 0 }} transition={{ duration: reduce ? 0 : 0.3 }}>
           <>
             {viewId && (
               <div className="glass mb-4 flex flex-wrap items-center justify-between gap-2 p-4">
@@ -268,7 +308,7 @@ export default function App() {
                   round={round}
                   canOrder={round.status === 'OPEN' && round.current}
                   busy={orderBusy}
-                  onOrder={(name) => setOrderFor(name)}
+                  onOrder={(name) => { setOrderPre(null); setOrderFor(name); }}
                   onNoDrink={(name) => void quickNoDrink(name)}
                   host={pin && round.current ? {
                     canEdit: round.status !== 'DRAWN',
@@ -285,7 +325,14 @@ export default function App() {
               </Reveal>
             </div>
           </>
+          </motion.div>
         )}
+        {page === 'menu' && (round ? (
+          <MenuPage key="menu" round={round} canOrder={round.status === 'OPEN' && round.current} onPick={pickFromMenu} />
+        ) : (
+          <div key="menu-loading" className="glass p-5">{t('loadingRound')}</div>
+        ))}
+        </AnimatePresence>
 
         <footer className="pt-8 text-center text-xs text-[#5B6B80]">{t('footerPrices')}</footer>
       </div>
@@ -294,12 +341,13 @@ export default function App() {
 
       {orderFor && state && round && (
         <OrderDrawer
-          key={orderFor}
+          key={`${orderFor}:${orderPre ? orderPre.drinkId + orderPre.size : ''}`}
           state={state}
           person={orderFor}
           deviceId={deviceId}
           onSaved={setState}
-          onClose={() => setOrderFor(null)}
+          onClose={() => { setOrderFor(null); setOrderPre(null); }}
+          preselect={orderPre ?? undefined}
         />
       )}
 

@@ -5,6 +5,7 @@ const ITEMS = [
   { id: 'section-race', key: 'navRace' },
   { id: 'section-board', key: 'navBoard' },
   { id: 'section-receipt', key: 'navReceipt' },
+  { id: 'menu', key: 'navMenu' },
 ] as const;
 
 export default function SectionNav() {

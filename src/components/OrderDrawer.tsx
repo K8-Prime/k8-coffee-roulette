@@ -3,7 +3,7 @@ import { submitOrder } from '../lib/api';
 import { errorText } from '../lib/errors';
 import { loadDraft, saveDraft, type Draft } from '../lib/storage';
 import { useLang } from '../i18n/react';
-import type { OrderLine, RoundView, StateResponse } from '../shared/types';
+import type { OrderLine, RoundView, SizeKey, StateResponse } from '../shared/types';
 import { formatVND } from '../shared/calc';
 import OrderEditor from './OrderEditor';
 import { CountUp, Drawer, ErrorBox } from './ui';
@@ -15,10 +15,12 @@ interface Props {
   deviceId: string;
   onSaved: (s: StateResponse) => void;
   onClose: () => void;
+  /** Drink and size to start with (from the menu). */
+  preselect?: { drinkId: string; size: SizeKey };
 }
 
 /** Order drawer (bottom sheet on phones): the existing editor. The draft is kept on this device until submitted. */
-export default function OrderDrawer({ state, person, deviceId, onSaved, onClose }: Props) {
+export default function OrderDrawer({ state, person, deviceId, onSaved, onClose, preselect }: Props) {
   const { t, lang } = useLang();
   const round: RoundView = state.round;
   const current = round.people.find((p) => p.name === person)!;
@@ -80,6 +82,7 @@ export default function OrderDrawer({ state, person, deviceId, onSaved, onClose 
           submitLabel={dirty ? t('submitOrder') : saved ? t('orderSubmitted') : t('submitOrder')}
           onChange={handleChange}
           onSubmit={submit}
+          preselect={preselect}
         />
         <p className="text-center text-sm text-[#5B6B80]" aria-live="polite">
           {saved ?? (dirty ? t('unsavedChanges') : current.status === 'waiting' ? t('notSubmittedYet') : '')}
