@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Coffee, Lock, Unlock } from 'lucide-react';
-import { useReducedMotion } from 'framer-motion';
 import { Background, ErrorBox, Reveal } from './components/ui';
 import NamePicker from './components/NamePicker';
 import MyOrder from './components/MyOrder';
 import Board from './components/Board';
 import RaceCard from './components/RaceCard';
-import RaceOverlay from './components/RaceOverlay';
 import Receipt from './components/Receipt';
 import SectionNav from './components/SectionNav';
 import { EditPersonDrawer, HistoryDrawer, HostBar, PinDialog, PricesDrawer, type HostAct } from './components/HostPanel';
 import { ApiError, friendlyError, hostAction, startRace } from './lib/api';
-import { getDeviceId, getMyName, setMyName, hasPlayed, markPlayed } from './lib/storage';
+import { getDeviceId, getMyName, setMyName } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
 import { PARTICIPANTS } from './shared/participants';
 import type { RoundView } from './shared/types';
@@ -49,8 +47,6 @@ export default function App() {
   // Past rounds are read-only views selected from History.
   const [viewId, setViewId] = useState<string | null>(null);
   const { state, setState, error, retry } = usePolledState(deviceId, viewId);
-  const [raceOpen, setRaceOpen] = useState(false);
-  const reduce = useReducedMotion();
 
   // Host mode: PIN lives in sessionStorage only.
   const [pin, setPin] = useState<string | null>(readPin);
@@ -67,18 +63,6 @@ export default function App() {
   useEffect(() => {
     if (isHostPath()) window.history.replaceState(null, '', '/');
   }, []);
-
-  // Each device plays a race once. Reloading shows the result with a replay button; reduced motion skips the animation.
-  useEffect(() => {
-    if (!round?.race) return;
-    const createdAt = round.race.createdAt;
-    if (hasPlayed(round.id, createdAt)) return;
-    if (reduce) {
-      markPlayed(round.id, createdAt);
-      return;
-    }
-    setRaceOpen(true);
-  }, [round?.id, round?.race?.createdAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Host mode ends after 30 idle minutes.
   useEffect(() => {
@@ -225,8 +209,13 @@ export default function App() {
             )}
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {/* My order: left column on desktop; first section on phones */}
-              <Reveal i={0} id="section-order" className="md:col-start-1 md:row-start-1 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+              {/* Race: full-width row at the top on desktop; its own section on tablet and phone */}
+              <Reveal i={0} id="section-race" className="md:col-span-2 md:col-start-1 md:row-start-1 lg:col-span-3 lg:col-start-1 lg:row-start-1">
+                <RaceCard round={round} deviceId={deviceId} onStarted={setState} />
+              </Reveal>
+
+              {/* My order: left column on desktop */}
+              <Reveal i={1} id="section-order" className="md:col-start-1 md:row-start-2 lg:col-start-1 lg:row-start-2 lg:row-span-2">
                 {!me ? (
                   <NamePicker round={round} onPick={choose} />
                 ) : (
@@ -241,23 +230,13 @@ export default function App() {
                 )}
               </Reveal>
 
-              {/* Race: right column on desktop */}
-              <Reveal i={1} id="section-race" className="md:col-span-2 md:col-start-1 md:row-start-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:row-span-1">
-                <RaceCard
-                  round={round}
-                  deviceId={deviceId}
-                  onStarted={setState}
-                  onReplay={() => setRaceOpen(true)}
-                />
-              </Reveal>
-
-              {/* Receipt: below the race on desktop */}
+              {/* Receipt: right column on desktop */}
               <Reveal i={2} id="section-receipt" className="md:col-span-2 md:col-start-1 md:row-start-3 lg:col-span-1 lg:col-start-3 lg:row-start-2">
                 <Receipt round={round} />
               </Reveal>
 
               {/* Live board: centre column on desktop */}
-              <Reveal i={3} id="section-board" className="md:col-start-2 md:row-start-1 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+              <Reveal i={3} id="section-board" className="md:col-start-2 md:row-start-2 lg:col-start-2 lg:row-start-2 lg:row-span-2">
                 <div className="mb-3 flex items-end justify-between gap-2">
                   <h2 className="text-2xl font-extrabold tracking-tight">Live <span className="text-[#c93a31]">board</span></h2>
                 </div>
@@ -307,16 +286,6 @@ export default function App() {
         <HistoryDrawer state={state} currentId={round.id} onView={(id) => setViewId(id)} onClose={() => setDrawer(null)} />
       )}
 
-      {raceOpen && round?.race && (
-        <RaceOverlay
-          race={round.race}
-          amounts={[round.bill.payer1, round.bill.payer2]}
-          onDone={() => {
-            markPlayed(round.id, round.race!.createdAt);
-            setRaceOpen(false);
-          }}
-        />
-      )}
     </>
   );
 }

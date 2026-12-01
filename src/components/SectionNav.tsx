@@ -1,7 +1,7 @@
 /** Floating pill bar on phones: jumps to each section (plain anchors, same page). Sits above the iPhone home-indicator area. */
 const ITEMS = [
-  { id: 'section-order', label: 'Order' },
   { id: 'section-race', label: 'Race' },
+  { id: 'section-order', label: 'Order' },
   { id: 'section-receipt', label: 'Receipt' },
   { id: 'section-board', label: 'Board' },
 ] as const;

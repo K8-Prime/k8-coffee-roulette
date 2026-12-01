@@ -21,7 +21,7 @@ export function animalFor(name: string): string {
 }
 
 /** Ten distinct, readable car body colours, one per racer (Mr. Kim does not race). */
-export const CAR_COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#d81b60', '#6d4c41', '#546e7a'] as const;
+export const CAR_COLORS = ['#F5645A', '#262329', '#4FC3F7', '#5ED3A5', '#F5B841', '#8E6CEF', '#F06292', '#1FA4A0', '#C9A77C', '#6B7A8F'] as const;
 
 /** Stable colour per racer: the position in RACERS decides it. */
 export function carColorFor(name: string): string {
