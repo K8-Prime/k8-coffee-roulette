@@ -186,7 +186,7 @@ export default function App() {
   return (
     <>
       <Background />
-      <div className="mx-auto w-[min(92vw,1680px)] pb-[calc(env(safe-area-inset-bottom)+104px)] pt-4 md:pb-10">
+      <div className="mx-auto w-[min(92vw,1680px)] min-[1680px]:w-[min(94vw,2240px)] pb-[calc(env(safe-area-inset-bottom)+104px)] pt-4 md:pb-10">
         <header className="glass-bar sticky top-3 z-30 mb-5 flex flex-wrap items-center gap-3 rounded-[28px] p-3 sm:p-4">
           <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#214A75] text-white" aria-hidden="true">
             <Coffee className="size-5" />
@@ -251,7 +251,7 @@ export default function App() {
             )}
 
             {/* Layout: race on top; then the order board and the receipt (about 70 / 30 on wide screens). */}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] min-[1920px]:grid-cols-[minmax(0,1fr)_440px]">
               <Reveal i={0} id="section-race" className="md:col-span-2 xl:col-span-2">
                 <RaceCard
                   round={round}
@@ -280,7 +280,7 @@ export default function App() {
                 />
               </Reveal>
 
-              <Reveal i={2} id="section-receipt" className="md:col-span-2 xl:col-span-1 xl:sticky xl:top-28 xl:self-start">
+              <Reveal i={2} id="section-receipt" className="md:col-span-2 xl:col-span-1 min-[1920px]:col-span-1 min-[1920px]:col-start-2 xl:sticky xl:top-28 xl:self-start">
                 <Receipt round={round} />
               </Reveal>
             </div>

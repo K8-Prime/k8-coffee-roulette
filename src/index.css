@@ -53,8 +53,8 @@ body {
 .aurora-blob {
   position: absolute;
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--c), transparent);
-  opacity: 0.55;
+  background: radial-gradient(closest-side, var(--c), transparent 72%);
+  opacity: 1;
   will-change: transform;
   animation: drift 46s ease-in-out infinite alternate;
 }
@@ -77,8 +77,12 @@ html.paused .aurora-blob { animation-play-state: paused; }
 
 /* ---- Glass (component classes sit in a layer so utilities can override them) ---- */
 @layer components {
+  /* Clip every layer to the card (sheen, border, highlight) and give the card its own stacking context,
+     so the overlays never leak outside the card or cover its text. */
   .glass {
     position: relative;
+    isolation: isolate;
+    overflow: clip;
     background: rgba(255, 255, 255, 0.5);
     -webkit-backdrop-filter: blur(24px) saturate(160%);
     backdrop-filter: blur(24px) saturate(160%);
@@ -97,6 +101,7 @@ html.paused .aurora-blob { animation-play-state: paused; }
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;
+    z-index: -1;
   }
   /* Text-heavy glass: a little more opaque for contrast. */
   .glass-text { background: rgba(255, 255, 255, 0.55); }
@@ -144,6 +149,7 @@ html.low-power .glass-bar {
   background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
   transform: translateX(-120%);
   pointer-events: none;
+  z-index: -1; /* below the text, above the card background */
 }
 @media (hover: hover) and (pointer: fine) {
   .sheen:hover::after { animation: sheen 900ms ease-out 1; }
@@ -175,7 +181,8 @@ html.low-power .glass-bar {
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .btn-primary {
-    background: linear-gradient(135deg, var(--navy), var(--navy-2));
+    background-color: var(--navy);
+    background-image: linear-gradient(135deg, var(--navy), var(--navy-2));
     color: #fff;
     border-color: transparent;
     box-shadow: 0 8px 20px rgba(33, 74, 117, 0.28);

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, Clock, Ban, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { formatVND } from '../shared/calc';
@@ -25,42 +26,79 @@ export interface HostBoardActions {
   onRemove: (name: string) => void;
 }
 
-/** Host only: one compact ⋯ menu per card (Edit, Mark no drink, Remove order). */
+/** Host only: one compact ⋯ menu per card (Edit, Mark no drink, Remove order).
+ * Rendered in a portal on document.body, so the card's clipping never cuts it off.
+ * It sits next to the button and flips upward when there is no room below. */
 function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const MENU_W = 224;
+  const GAP = 8;
+
+  // Place the menu next to the button. Measured after it renders, so the flip uses its real height.
+  useLayoutEffect(() => {
+    if (!open || !btnRef.current || !menuRef.current) return;
+    const b = btnRef.current.getBoundingClientRect();
+    const h = menuRef.current.getBoundingClientRect().height;
+    const below = b.bottom + GAP;
+    const top = below + h > window.innerHeight - GAP && b.top - GAP - h >= GAP ? b.top - GAP - h : below;
+    const left = Math.min(Math.max(b.right - MENU_W, GAP), window.innerWidth - MENU_W - GAP);
+    setPos({ top, left });
+  }, [open]);
+
+  // Close on an outside click, Escape, scroll or resize.
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (btnRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const close = () => setOpen(false);
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
     };
   }, [open]);
+
   const pick = (fn: () => void) => {
     setOpen(false);
     fn();
   };
+
   return (
-    <div ref={ref} className="relative">
+    <>
       <button
+        ref={btnRef}
         type="button"
         className="btn size-11 min-h-[44px] min-w-[44px] px-0"
         aria-label={t('hostActionsFor', { name: p.name })}
         aria-expanded={open}
         disabled={host.busy}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setPos(null);
+          setOpen((o) => !o);
+        }}
       >
         <MoreHorizontal className="size-5" aria-hidden="true" />
       </button>
-      {open && (
-        <div role="menu" className="glass absolute right-0 top-12 z-20 w-56 space-y-1 p-2">
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          role="menu"
+          className="glass fixed z-50 w-56 space-y-1 p-2"
+          style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
+        >
           <button role="menuitem" type="button" className="btn w-full justify-start" disabled={!host.canEdit} onClick={() => pick(() => host.onEdit(p.name))}>
             <Pencil className="mr-2 size-4" aria-hidden="true" />{t('menuEdit')}
           </button>
@@ -70,9 +108,10 @@ function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
           <button role="menuitem" type="button" className="btn w-full justify-start" disabled={!host.canEdit || p.status === 'waiting'} onClick={() => pick(() => host.onRemove(p.name))}>
             <Trash2 className="mr-2 size-4" aria-hidden="true" />{t('menuRemove')}
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
-    </div>
+    </>
   );
 }
 
@@ -170,7 +209,7 @@ export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host 
         <p className="mt-1 font-semibold" aria-live="polite">{t('submittedCount', { count: round.submitted })}</p>
       </div>
 
-      <div className="grid gap-3 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-3 min-[1680px]:grid-cols-4">
+      <div className="grid gap-3 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-3 min-[1680px]:grid-cols-4 min-[1920px]:grid-cols-5">
         {round.people.map((p) => (
           <PersonCard
             key={p.name}

@@ -39,9 +39,9 @@ export function Background() {
   return (
     <>
       <div className="aurora" aria-hidden="true">
-        <motion.div className="aurora-blob" style={{ width: '70vmax', height: '70vmax', left: '-18vmax', top: '-22vmax', ['--c' as string]: 'rgba(33,74,117,0.42)', x: tx, y: ty }} />
-        <motion.div className="aurora-blob" style={{ width: '60vmax', height: '60vmax', right: '-20vmax', top: '30%', ['--c' as string]: 'rgba(102,174,220,0.42)', x: tx, y: ty, animationDelay: '-14s' }} />
-        <motion.div className="aurora-blob" style={{ width: '50vmax', height: '50vmax', left: '20%', bottom: '-26vmax', ['--c' as string]: 'rgba(217,234,247,0.9)', x: tx, y: ty, animationDelay: '-28s' }} />
+        <motion.div className="aurora-blob" style={{ width: '95vmax', height: '95vmax', left: '-30vmax', top: '-35vmax', ['--c' as string]: 'rgba(33,74,117,0.18)', x: tx, y: ty }} />
+        <motion.div className="aurora-blob" style={{ width: '80vmax', height: '80vmax', right: '-28vmax', top: '20%', ['--c' as string]: 'rgba(102,174,220,0.30)', x: tx, y: ty, animationDelay: '-14s' }} />
+        <motion.div className="aurora-blob" style={{ width: '75vmax', height: '75vmax', left: '18%', bottom: '-36vmax', ['--c' as string]: 'rgba(217,234,247,0.60)', x: tx, y: ty, animationDelay: '-28s' }} />
       </div>
       <div className="grain" aria-hidden="true" />
     </>
