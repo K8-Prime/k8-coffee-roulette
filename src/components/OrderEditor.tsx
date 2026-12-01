@@ -136,7 +136,7 @@ export default function OrderEditor({
               className={`${chipBase} ${on ? chipOn : chipOff}`}
               onClick={() => toggleAddon(a)}
             >
-              {a.label}{a.price ? ` +${formatVND(addonPrice(a.id, overrides) ?? a.price).replace(' ₫', '')}` : ''}
+              {a.label}{a.price ? ` +${formatVND(addonPrice(a.id, overrides) ?? a.price).replace(' VND', '')}` : ''}
             </button>
           );
         })}
@@ -226,7 +226,7 @@ export default function OrderEditor({
               {renderAddonGroup('Shots, syrups & toppings', otherAddons)}
               <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={tumbler} className={`${chipBase} ${tumbler ? chipOn : chipOff}`} onClick={() => setTumbler((t) => !t)}>
-                  Own tumbler −{formatVND(TUMBLER_DISCOUNT).replace(' ₫', '')}
+                  Own tumbler −{formatVND(TUMBLER_DISCOUNT).replace(' VND', '')}
                 </button>
               </div>
             </div>

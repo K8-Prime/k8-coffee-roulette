@@ -54,3 +54,8 @@ export function saveDraft(roundId: string, person: string, draft: Draft | null) 
 const playedKey = (roundId: string, drawnAt: string) => `k8-played:${roundId}:${drawnAt}`;
 export const hasPlayed = (roundId: string, drawnAt: string) => read(local(), playedKey(roundId, drawnAt)) === '1';
 export const markPlayed = (roundId: string, drawnAt: string) => write(local(), playedKey(roundId, drawnAt), '1');
+
+// The CONFIRMED stamp animates once per device per race; reloads show it without the animation.
+const stampedKey = (roundId: string, raceCreatedAt: string) => `k8-stamped:${roundId}:${raceCreatedAt}`;
+export const hasStamped = (roundId: string, raceCreatedAt: string) => read(local(), stampedKey(roundId, raceCreatedAt)) === '1';
+export const markStamped = (roundId: string, raceCreatedAt: string) => write(local(), stampedKey(roundId, raceCreatedAt), '1');

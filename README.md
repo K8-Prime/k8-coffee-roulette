@@ -1,6 +1,6 @@
 # K8 Coffee Roulette ☕
 
-Ứng dụng đặt cà phê chung cho văn phòng: mỗi người tự chọn tên và đặt đồ uống, cả nhóm thấy hóa đơn chung theo thời gian thực. Ông Kim luôn trả cố định 500.000 ₫; cuộc đua động vật chọn 2 người trả phần còn lại (người về đích thứ nhất và thứ hai).
+Ứng dụng đặt cà phê chung cho văn phòng: mỗi người tự chọn tên và đặt đồ uống, cả nhóm thấy hóa đơn chung theo thời gian thực. Ông Kim luôn trả cố định 500.000 VND; cuộc đua động vật chọn 2 người trả phần còn lại (người về đích thứ nhất và thứ hai).
 
 ## Thông tin dự án
 

@@ -43,9 +43,14 @@ export function computeSplit(total: number): Split {
   return { total, kimPays: KIM_FIXED_VND, remaining, payer1, payer2, surplus, invariantOk };
 }
 
-/** 1250000 -> "1.250.000 ₫" */
-export function formatVND(n: number): string {
+/** 1250000 -> "1.250.000" (no suffix; used in table columns whose header says VND). */
+export function formatAmount(n: number): string {
   const sign = n < 0 ? '-' : '';
   const digits = Math.abs(Math.trunc(n)).toString();
-  return `${sign}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ₫`;
+  return `${sign}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+/** 1250000 -> "1.250.000 VND" */
+export function formatVND(n: number): string {
+  return `${formatAmount(n)} VND`;
 }

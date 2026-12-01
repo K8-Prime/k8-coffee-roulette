@@ -44,10 +44,10 @@ describe('split rules', () => {
     expect(() => computeSplit(1000.5)).toThrow();
   });
 
-  it('formats money as 1.250.000 ₫', () => {
-    expect(formatVND(1250000)).toBe('1.250.000 ₫');
-    expect(formatVND(500000)).toBe('500.000 ₫');
-    expect(formatVND(0)).toBe('0 ₫');
+  it('formats money as 1.250.000 VND', () => {
+    expect(formatVND(1250000)).toBe('1.250.000 VND');
+    expect(formatVND(500000)).toBe('500.000 VND');
+    expect(formatVND(0)).toBe('0 VND');
   });
 
   it('linePrice is integer arithmetic', () => {

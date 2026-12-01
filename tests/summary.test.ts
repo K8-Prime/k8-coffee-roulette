@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeSplit } from '../src/shared/calc';
-import { summaryText } from '../src/components/Result';
+import { buildReceipt, buildReceiptText } from '../src/shared/receipt';
 import type { RoundView } from '../src/shared/types';
 
 const roundWith = (total: number, drawn = false): RoundView =>
@@ -21,6 +21,8 @@ const roundWith = (total: number, drawn = false): RoundView =>
     race: null,
   }) as RoundView;
 
+const textOf = (round: RoundView) => buildReceiptText(buildReceipt(round));
+
 describe('surplus below 500,000', () => {
   it('total 485,000 gives payers 0 + 0 and surplus 15,000', () => {
     const s = computeSplit(485000);
@@ -36,21 +38,21 @@ describe('surplus below 500,000', () => {
   });
 });
 
-describe('copy summary text', () => {
+describe('copy text (receipt)', () => {
   it('includes the surplus line when total is below 500,000', () => {
-    const text = summaryText(roundWith(485000));
-    expect(text).toContain('Surplus from Mr. Kim: 15.000 ₫');
-    expect(text).toContain('Payers: not drawn yet');
+    const text = textOf(roundWith(485000));
+    expect(text).toContain('Surplus from Mr. Kim: 15.000 VND');
+    expect(text).toContain('PAYERS: TO BE DECIDED BY ANIMAL RACE');
   });
 
   it('has no surplus line at or above 500,000', () => {
-    expect(summaryText(roundWith(600000))).not.toContain('Surplus');
+    expect(textOf(roundWith(600000))).not.toContain('Surplus');
   });
 
   it('lists the payers after the draw and keeps the surplus line', () => {
-    const text = summaryText(roundWith(485000, true));
-    expect(text).toContain('Payer 1: Mr. Thanh – 0 ₫');
-    expect(text).toContain('Payer 2: Mr. Nam – 0 ₫');
-    expect(text).toContain('Surplus from Mr. Kim: 15.000 ₫');
+    const text = textOf(roundWith(485000, true));
+    expect(text).toContain('Payer 1: Mr. Thanh – 0 VND');
+    expect(text).toContain('Payer 2: Mr. Nam – 0 VND');
+    expect(text).toContain('Surplus from Mr. Kim: 15.000 VND');
   });
 });
