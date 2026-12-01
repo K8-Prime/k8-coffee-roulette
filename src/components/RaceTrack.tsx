@@ -1,9 +1,10 @@
-// The race track, rendered inline inside the race card. Positions come only from the stored script,
-// so the visual finish order always equals the stored order. Waiting mode parks the cars on the grid.
+// The race track, rendered inline inside the race card. Positions come only from the stored script (progress 0..1),
+// mapped onto the current track width, so every screen shows the same order and timing. Waiting mode parks the cars.
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { RACERS, progressAt, type RaceLane, type RaceScript } from '../shared/race';
-import { carColorFor, raceNumberFor } from '../shared/animals';
+import { carColorFor, racingNumbers } from '../shared/animals';
+import { useLang } from '../i18n/react';
 import { RacerCar, CAR_W, type Puff } from './RaceCar';
 import type { Expression } from './ChibiHead';
 
@@ -17,19 +18,19 @@ const SLOW_SCALE = 0.4;
 const SHOCK_MS = 800;
 const COMIC_MS = 900;
 
-// Track geometry (world px). The track is wider than the card: the camera pans to follow the leaders.
-const WORLD_W = 1000;
+// Track geometry (px). The world is as wide as the card (never narrower than MIN_WORLD_W, so phones can pan).
+const MIN_WORLD_W = 960;
+/** Space after the finish line: the coast-out room the cars need. Nothing else sits after the finish. */
+const COAST_PX = 40;
 const START_X = 96;
-const FINISH_X = 940;
-const SPAN = FINISH_X - START_X - CAR_W;
 /** Lane height fits a whole car (name, driver, body) without clipping. */
 const LANE_H = 68;
 const TOP_PAD = 52;
 const DECEL_PX = 30;
 const DECEL_TAU = 220;
 
-const LANE_COLORS = ['#F6E7E1', '#F1DCD4'];
-const DIRT_DOTS = 'radial-gradient(rgba(38,35,41,0.06) 1px, transparent 1.5px)';
+const LANE_COLORS = ['#E9EFF6', '#DFE8F2'];
+const DIRT_DOTS = 'radial-gradient(rgba(21,40,61,0.06) 1px, transparent 1.5px)';
 
 /** Puffs on a fixed time grid, so they are a pure function of the clock. At most `count` per lane. */
 function emit(clk: number, interval: number, life: number, count: number, make: (age: number) => Puff): Puff[] {
@@ -56,7 +57,7 @@ const dustPuff = (age: number): Puff => ({
   y: 28,
   r: 2 + age * 0.008,
   opacity: 0.6 * (1 - age / 500),
-  color: '#e3b9a0',
+  color: '#C9D6E3',
 });
 const idleSmoke = (age: number): Puff => ({
   x: -3 - age * 0.012,
@@ -71,9 +72,9 @@ function dip(clk: number): number {
   return clk >= 0 && clk < 260 ? -3 * Math.sin((Math.PI * clk) / 260) : 0;
 }
 
-/** Car left edge (world px). Position comes from the stored script; dip and settle are visual only. */
-function carX(lane: RaceLane, clk: number): number {
-  const base = START_X + progressAt(lane, Math.max(clk, 0)) * SPAN;
+/** Car left edge (px). Progress from the script is mapped onto `span`; dip and settle are visual only. */
+function carX(lane: RaceLane, clk: number, span: number): number {
+  const base = START_X + progressAt(lane, Math.max(clk, 0)) * span;
   let over = 0;
   if (clk > lane.finishMs) {
     const a = clk - lane.finishMs;
@@ -82,8 +83,8 @@ function carX(lane: RaceLane, clk: number): number {
   return base + over + dip(clk);
 }
 
-function speedAt(lane: RaceLane, clk: number): number {
-  return (carX(lane, clk + 10) - carX(lane, clk - 10)) / 20;
+function speedAt(lane: RaceLane, clk: number, span: number): number {
+  return (carX(lane, clk + 10, span) - carX(lane, clk - 10, span)) / 20;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
@@ -107,10 +108,10 @@ function beep(freq: number) {
   }
 }
 
-const COMIC_OUTLINE = '-2px -2px 0 #262329, 2px -2px 0 #262329, -2px 2px 0 #262329, 2px 2px 0 #262329, 0 4px 0 #262329';
+const COMIC_OUTLINE = '-2px -2px 0 #15283D, 2px -2px 0 #15283D, -2px 2px 0 #15283D, 2px 2px 0 #15283D, 0 4px 0 #15283D';
 
 interface Props {
-  /** Stored race script; for the waiting state, a parked script (all cars at the grid). */
+  /** Stored race script; for the waiting state, the racer preview (all cars on the grid). */
   script: RaceScript;
   mode: RaceMode;
   /** Changes each time a race is played, so the animation starts once per play. */
@@ -121,11 +122,13 @@ interface Props {
 }
 
 export default function RaceTrack({ script, mode, playKey, reduce, muted, onFinished }: Props) {
+  const { t } = useLang();
   // A finished race (e.g. after a reload) starts at its end position, so there is no flash at the grid.
   const [clock, setClock] = useState(() => (mode === 'finished' ? script.totalMs : -COUNTDOWN_MS));
   const [idleT, setIdleT] = useState(0);
   const [comic, setComic] = useState<{ id: number; text: string } | null>(null);
   const [flashId, setFlashId] = useState(0);
+  const [vw, setVw] = useState(0);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
@@ -135,6 +138,15 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
   mutedRef.current = muted;
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
+
+  // Track geometry for this width (recomputed when the card is resized).
+  const worldW = Math.max(vw, MIN_WORLD_W);
+  const finishX = worldW - COAST_PX;
+  const span = finishX - START_X - CAR_W;
+  const spanRef = useRef(span);
+  spanRef.current = span;
+  const worldWRef = useRef(worldW);
+  worldWRef.current = worldW;
 
   // Event bookkeeping lives in refs: it changes every frame, but only rare events re-render through state.
   const shockedRef = useRef(new Map<string, number>());
@@ -148,18 +160,21 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
   const eventIdRef = useRef(0);
 
   const slowFrom = script.totalMs * 0.9;
+  // Racing numbers: 1..N in participant order, from the racer list this script was built from.
+  const numbers = racingNumbers(script.lanes.map((l) => l.name));
 
   const zoomAt = (clk: number) => {
     if (reduce) return 1;
-    const t = clamp((clk - slowFrom) / (script.totalMs - slowFrom), 0, 1);
-    return 1 + 0.12 * t * t * (3 - 2 * t);
+    const u = clamp((clk - slowFrom) / (script.totalMs - slowFrom), 0, 1);
+    return 1 + 0.12 * u * u * (3 - 2 * u);
   };
 
   // Camera pans inside the card only. Written straight to the DOM.
   const panTo = (clk: number, snap: boolean) => {
     const z = zoomAt(clk);
-    const leadX = Math.max(...script.lanes.map((l) => carX(l, clk)));
-    const maxCam = Math.max(0, WORLD_W * z - viewWRef.current);
+    const sp = spanRef.current;
+    const leadX = Math.max(...script.lanes.map((l) => carX(l, clk, sp)));
+    const maxCam = Math.max(0, worldWRef.current * z - viewWRef.current);
     const target = clamp(leadX * z - viewWRef.current * 0.4, 0, maxCam);
     camRef.current = snap ? target : camRef.current + (target - camRef.current) * 0.1;
     if (worldRef.current) worldRef.current.style.transform = `translate3d(${-camRef.current}px,0,0) scale(${z})`;
@@ -184,19 +199,25 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
     setComic(null);
   };
 
-  // Measure the viewport so the camera knows how much track is visible.
+  // Measure the viewport: its width sets the track width and how much track is visible.
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const update = () => {
       viewWRef.current = el.clientWidth;
+      setVw(el.clientWidth);
     };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Re-place the camera when the width changes (no animation).
+  useEffect(() => {
+    panTo(clock, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worldW]);
 
   // Waiting: cars parked on the grid. Finished: cars parked just past the line. Both are static.
   useEffect(() => {
@@ -232,20 +253,21 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
 
       if (clk >= 0 && !goRef.current) {
         goRef.current = true;
-        showComic('GO!', clk);
+        showComic(t('comicGo'), clk);
       }
       if (clk >= 4000 && !vroomRef.current) {
         vroomRef.current = true;
-        showComic('VROOM!', clk);
+        showComic(t('comicVroom'), clk);
       }
       if (clk >= firstFinish && !flashedRef.current) {
         flashedRef.current = true;
         setFlashId((n) => n + 1);
       }
       if (clk >= 0 && clk < firstFinish) {
+        const sp = spanRef.current;
         const rankNow = new Map<string, number>();
         [...script.lanes]
-          .sort((a, b) => carX(b, clk) - carX(a, clk))
+          .sort((a, b) => carX(b, clk, sp) - carX(a, clk, sp))
           .forEach((l, rank) => rankNow.set(l.name, rank));
         const prev = prevRankRef.current;
         if (prev) {
@@ -258,7 +280,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
                   lastSparkRef.current = clk;
                   eventIdRef.current += 1;
                   sparksRef.current = [...sparksRef.current.slice(-5), { id: eventIdRef.current, name: a.name, clk }];
-                  showComic('ZOOM!', clk);
+                  showComic(t('comicZoom'), clk);
                 }
               }
             }
@@ -310,10 +332,10 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
   }, [finishedCount, playing]);
 
   // Render-time derived values (cheap: 10 lanes).
-  const xs = new Map(script.lanes.map((l) => [l.name, carX(l, clock)]));
+  const xs = new Map(script.lanes.map((l) => [l.name, carX(l, clock, span)]));
   const orderNow = [...script.lanes].sort((a, b) => xs.get(b.name)! - xs.get(a.name)!);
   const rankOf = new Map(orderNow.map((l, r) => [l.name, r]));
-  const leaderSpeed = Math.max(0, ...script.lanes.map((l) => speedAt(l, clock)));
+  const leaderSpeed = Math.max(0, ...script.lanes.map((l) => speedAt(l, clock, span)));
   const speedFactor = !playing || reduce ? 0 : clamp(leaderSpeed / 0.12, 0, 1);
 
   const laneRows = [...script.lanes].sort((a, b) => RACERS.indexOf(a.name) - RACERS.indexOf(b.name));
@@ -322,6 +344,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
   const gold = script.lanes[0]?.name;
   const silver = script.lanes[1]?.name;
   const finished = mode === 'finished';
+  const markerLeft = (k: number) => START_X + (k * span) / 4;
 
   const expressionFor = (lane: RaceLane, rank: number): Expression => {
     if (!playing && !finished) return 'determined';
@@ -338,72 +361,72 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
     <div
       ref={viewportRef}
       aria-hidden="true"
-      className="relative overflow-hidden rounded-2xl border border-[#262329]/10 bg-[#F6E7E1]"
+      className="relative overflow-hidden rounded-2xl border border-[#b9c4d1]/60 bg-[#E9EFF6]"
       style={{ height: trackH + 8 }}
     >
-      {/* speed lines: soft coral, brighter with the leader's speed */}
+      {/* speed lines: soft sky, brighter with the leader's speed */}
       {playing && !reduce &&
         [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
           const pos = ((((i * 37 - clock * 0.04) % 140) + 140) % 140) - 40;
           return (
             <span
               key={i}
-              className="absolute left-0 h-[2px] w-[30%] rounded-full bg-[#f5645a]"
-              style={{ top: `${8 + i * 11}%`, opacity: speedFactor * 0.3, transform: `translate3d(${pos}%, 0, 0)` }}
+              className="absolute left-0 h-[2px] w-[30%] rounded-full bg-[#66AEDC]"
+              style={{ top: `${8 + i * 11}%`, opacity: speedFactor * 0.35, transform: `translate3d(${pos}%, 0, 0)` }}
             />
           );
         })}
 
-      <div ref={worldRef} className="absolute left-0 top-0 will-change-transform" style={{ width: WORLD_W, height: trackH, transformOrigin: '0 0' }}>
+      <div ref={worldRef} className="absolute left-0 top-0 will-change-transform" style={{ width: worldW, height: trackH, transformOrigin: '0 0' }}>
         {/* ruler band with distance markers, each step is 50 m of the 200 m race */}
-        <div className="absolute left-0 top-0 bg-[#FBF4F1]" style={{ width: WORLD_W, height: TOP_PAD }} />
+        <div className="absolute left-0 top-0 bg-[#F4F8FC]" style={{ width: worldW, height: TOP_PAD }} />
         {[1, 2, 3].map((k) => (
-          <span key={k} className="absolute top-[30px] text-[11px] font-bold text-[#6B6770]" style={{ left: START_X + (k * SPAN) / 4 }}>
+          <span key={k} className="absolute top-[30px] text-[11px] font-bold text-[#5B6B80]" style={{ left: markerLeft(k) }}>
             {k * 50} m
           </span>
         ))}
 
-        {/* lanes: alternating clay tones, white lane lines, start grid box with the racing number */}
+        {/* lanes: light asphalt tones, white lane lines, start grid box with the racing number */}
         {laneRows.map((lane, i) => (
           <div
             key={lane.name}
             className="absolute left-0 border-b-2 border-white"
             style={{
               top: TOP_PAD + i * LANE_H,
-              width: WORLD_W,
+              width: worldW,
               height: LANE_H,
               background: `${DIRT_DOTS} 0 0 / 12px 12px, ${LANE_COLORS[i % 2]}`,
             }}
           >
-            <span className="absolute left-[8px] top-1/2 grid h-[22px] w-[34px] -translate-y-1/2 place-items-center rounded-sm bg-[#262329] text-[12px] font-extrabold text-white">
-              {raceNumberFor(lane.name)}
+            <span className="absolute left-[8px] top-1/2 grid h-[22px] w-[34px] -translate-y-1/2 place-items-center rounded-sm bg-[#15283D] text-[12px] font-extrabold text-white">
+              {numbers.get(lane.name)}
             </span>
           </div>
         ))}
 
         <div className="absolute w-[3px] bg-white" style={{ left: START_X - 6, top: TOP_PAD, height: script.lanes.length * LANE_H }} />
 
-        {/* checkered finish line in charcoal and white */}
+        {/* checkered finish line in navy and white, right next to the coast-out room */}
         <div
           className="absolute"
           style={{
-            left: FINISH_X,
+            left: finishX,
             top: TOP_PAD,
             width: 14,
             height: script.lanes.length * LANE_H,
-            backgroundImage: 'repeating-conic-gradient(#262329 0% 25%, #fff 0% 50%)',
+            backgroundImage: 'repeating-conic-gradient(#15283D 0% 25%, #fff 0% 50%)',
             backgroundSize: '14px 14px',
           }}
         />
         <div
-          className="absolute grid h-[26px] w-[150px] place-items-center rounded-md bg-gradient-to-br from-[#d9443a] to-[#e14b41] text-[13px] font-extrabold tracking-widest text-white shadow"
-          style={{ left: FINISH_X + 7 - 75, top: 10 }}
+          className="absolute grid h-[26px] w-[150px] place-items-center rounded-md bg-gradient-to-br from-[#214A75] to-[#3A78B5] text-[13px] font-extrabold tracking-widest text-white shadow"
+          style={{ left: finishX + 7 - 75, top: 10 }}
         >
           FINISH
         </div>
 
-        {/* traffic light above the start grid (charcoal housing) */}
-        <div className="absolute left-[8px] top-[2px] flex w-[22px] flex-col items-center gap-[3px] rounded-md bg-[#262329] py-[4px]">
+        {/* traffic light above the start grid (navy housing) */}
+        <div className="absolute left-[8px] top-[2px] flex w-[22px] flex-col items-center gap-[3px] rounded-md bg-[#15283D] py-[4px]">
           {(['red', 'yellow', 'green'] as const).map((c) => {
             const colour = c === 'red' ? '#ff3b30' : c === 'yellow' ? '#ffb300' : '#34c759';
             return (
@@ -427,7 +450,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
                 <span
                   key={s.id}
                   aria-hidden="true"
-                  className="absolute text-[16px] text-[#f5b841]"
+                  className="absolute text-[16px] text-[#E8A33D]"
                   style={{
                     left: 0,
                     top: TOP_PAD + row * LANE_H + 6,
@@ -445,8 +468,8 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
           const racing = playing && clock > 0 && clock < lane.finishMs;
           const p = progressAt(lane, Math.max(clock, 0));
           const x = xs.get(lane.name)!;
-          const accel = clamp((speedAt(lane, clock + 30) - speedAt(lane, clock)) / 0.02, -1, 1);
-          const speedN = clamp(speedAt(lane, clock) / 0.12, 0, 1);
+          const accel = clamp((speedAt(lane, clock + 30, span) - speedAt(lane, clock, span)) / 0.02, -1, 1);
+          const speedN = clamp(speedAt(lane, clock, span) / 0.12, 0, 1);
           const puffs = racing
             ? [...emit(clock, 150, 900, 2, smokePuff), ...emit(clock, 90, 500, 2, dustPuff)]
             : idleOn
@@ -455,10 +478,10 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
           const bounce = idleOn
             ? Math.sin(idleT * 0.012 + i * 1.7) * 0.9
             : playing && !reduce ? Math.sin(clock * 0.03 + i * 1.7) * 1.5 : 0;
-          const glow = finished ? (lane.name === gold ? '#f5b841' : lane.name === silver ? '#b0bec5' : undefined) : undefined;
+          const glow = finished ? (lane.name === gold ? '#E8A33D' : lane.name === silver ? '#B0BEC5' : undefined) : undefined;
           const rank = rankOf.get(lane.name) ?? 0;
           return (
-            <div key={lane.name} className="absolute left-0" style={{ top: TOP_PAD + i * LANE_H, width: WORLD_W, height: LANE_H }}>
+            <div key={lane.name} className="absolute left-0" style={{ top: TOP_PAD + i * LANE_H, width: worldW, height: LANE_H }}>
               <RacerCar
                 name={lane.name}
                 x={x}
@@ -470,7 +493,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
                 earAngle={reduce || !playing ? 0 : -accel * 22 + Math.sin(clock * 0.012 + i) * 5}
                 scarfAngle={reduce || !playing ? 0 : -speedN * 35}
                 color={carColorFor(lane.name)}
-                number={raceNumberFor(lane.name)}
+                number={numbers.get(lane.name) ?? 0}
                 wheelAngle={(x / 6) * (180 / Math.PI)}
                 puffs={puffs}
                 glow={glow}

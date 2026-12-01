@@ -1,6 +1,6 @@
 // POST /api/order  body: { person, deviceId, items: [{drinkId,size,addonIds,ownTumbler,quantity}], noDrink? }
 import { HttpError, submitOrder } from '../server/service.js';
-import { json, readJson, serverError } from '../server/http.js';
+import { errorBody, json, readJson, serverError } from '../server/http.js';
 
 export async function POST(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
@@ -9,7 +9,7 @@ export async function POST(request: Request): Promise<Response> {
     if (body === undefined) return json({ error: 'Body must be valid JSON' }, 400);
     return json(await submitOrder(body));
   } catch (err) {
-    if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    if (err instanceof HttpError) return json(errorBody(err), err.status);
     return serverError('order', err);
   }
 }

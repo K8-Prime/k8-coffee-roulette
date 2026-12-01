@@ -20,17 +20,20 @@ export function animalFor(name: string): string {
   return (ANIMAL_BY_NAME as Record<string, string>)[name] ?? '🐾';
 }
 
-/** Ten distinct, readable car body colours, one per racer (Mr. Kim does not race). */
-export const CAR_COLORS = ['#F5645A', '#262329', '#4FC3F7', '#5ED3A5', '#F5B841', '#8E6CEF', '#F06292', '#1FA4A0', '#C9A77C', '#6B7A8F'] as const;
+/** Ten distinct car body colours for the light theme (navy, sky, teal, mint, amber, violet, slate, steel, sand, rose). */
+export const CAR_COLORS = ['#1F3F66', '#66AEDC', '#1FA4A0', '#6FD6A8', '#E8A33D', '#8E6CEF', '#5E6E82', '#3E7FC4', '#C9A77C', '#E07A9A'] as const;
 
-/** Stable colour per racer: the position in RACERS decides it. */
+/** Stable colour per person: the position in RACERS decides it, so it never changes with exclusions. */
 export function carColorFor(name: string): string {
   const i = RACERS.indexOf(name);
   return i >= 0 ? CAR_COLORS[i] : '#9e9e9e';
 }
 
-/** Racing number 1–10 for each racer, shown on the car's side. 0 for Mr. Kim. */
-export function raceNumberFor(name: string): number {
-  const i = RACERS.indexOf(name);
-  return i >= 0 ? i + 1 : 0;
+/**
+ * Racing numbers for a racer list: 1..N in participant order, no gaps, whatever the exclusions.
+ * Anyone not in the list gets no number (use the result as `numbers.get(name)`).
+ */
+export function racingNumbers(racers: readonly string[]): Map<string, number> {
+  const ordered = PARTICIPANTS.filter((p) => racers.includes(p));
+  return new Map(ordered.map((name, i) => [name, i + 1]));
 }

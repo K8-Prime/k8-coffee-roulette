@@ -4,21 +4,18 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { formatVND } from '../shared/calc';
 import { SIZE_LABEL, findAddon, findDrink } from '../shared/menu';
 import type { PersonView, RoundView } from '../shared/types';
-import { CountUp } from './ui';
+import { useLang } from '../i18n/react';
+import { CountUp, EASE } from './ui';
 
-const STATUS_UI = {
-  waiting: { label: 'Waiting', cls: 'border border-[#262329]/15 text-[#6b6770]', Icon: Clock },
-  ordered: { label: 'Ordered', cls: 'bg-[#262329] text-white', Icon: Check },
-  nodrink: { label: 'No drink', cls: 'bg-[#fdd4d2] text-[#8f2a23]', Icon: Ban },
+const STATUS_CLS = {
+  waiting: 'border border-[#7E8CA0] bg-white/70 text-[#5B6B80]',
+  ordered: 'bg-[#15283D] text-white',
+  nodrink: 'bg-[#EAF4FC] text-[#2B79B5]',
 } as const;
+const STATUS_ICON = { waiting: Clock, ordered: Check, nodrink: Ban } as const;
 
 const initials = (name: string) =>
   name.replace(/^(Mr\.|Ms\.)\s*/, '').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-
-function timeOf(iso: string | null) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-}
 
 export interface HostBoardActions {
   canEdit: boolean;
@@ -30,6 +27,7 @@ export interface HostBoardActions {
 
 /** Host only: one compact ⋯ menu per card (Edit, Mark no drink, Remove order). */
 function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,7 +52,7 @@ function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
       <button
         type="button"
         className="btn size-11 min-h-[44px] min-w-[44px] px-0"
-        aria-label={`Host actions for ${p.name}`}
+        aria-label={t('hostActionsFor', { name: p.name })}
         aria-expanded={open}
         disabled={host.busy}
         onClick={() => setOpen((o) => !o)}
@@ -64,13 +62,13 @@ function HostMenu({ p, host }: { p: PersonView; host: HostBoardActions }) {
       {open && (
         <div role="menu" className="glass absolute right-0 top-12 z-20 w-56 space-y-1 p-2">
           <button role="menuitem" type="button" className="btn w-full justify-start" disabled={!host.canEdit} onClick={() => pick(() => host.onEdit(p.name))}>
-            <Pencil className="mr-2 size-4" aria-hidden="true" />Edit
+            <Pencil className="mr-2 size-4" aria-hidden="true" />{t('menuEdit')}
           </button>
           <button role="menuitem" type="button" className="btn w-full justify-start" disabled={!host.canEdit || p.status === 'nodrink'} onClick={() => pick(() => host.onNoDrink(p.name))}>
-            <Ban className="mr-2 size-4" aria-hidden="true" />Mark no drink
+            <Ban className="mr-2 size-4" aria-hidden="true" />{t('menuNoDrink')}
           </button>
           <button role="menuitem" type="button" className="btn w-full justify-start" disabled={!host.canEdit || p.status === 'waiting'} onClick={() => pick(() => host.onRemove(p.name))}>
-            <Trash2 className="mr-2 size-4" aria-hidden="true" />Remove order
+            <Trash2 className="mr-2 size-4" aria-hidden="true" />{t('menuRemove')}
           </button>
         </div>
       )}
@@ -88,36 +86,38 @@ interface CardProps {
 }
 
 function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host }: CardProps) {
-  const ui = STATUS_UI[p.status];
+  const { t, time } = useLang();
   const reduce = useReducedMotion();
   const hasOrder = p.status !== 'waiting';
+  const Icon = STATUS_ICON[p.status];
+  const statusText = p.status === 'waiting' ? t('stWaiting') : p.status === 'ordered' ? t('stOrdered') : t('stNoDrink');
   return (
     <motion.article
-      className="glass flex flex-col gap-3 p-4 sm:p-5"
-      whileHover={reduce ? undefined : { y: -5 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+      layout={!reduce}
+      transition={{ layout: { duration: 0.6, ease: EASE } }}
+      className="glass-sm sheen lift flex h-full flex-col gap-3 p-4 sm:p-5"
       aria-label={p.name}
     >
       <div className="flex items-center gap-3">
-        <div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#fdd4d2] text-sm font-bold text-[#8f2a23]">
+        <div aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF4FC] text-sm font-bold text-[#2B79B5]">
           {initials(p.name)}
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold">{p.name}</p>
-          <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${ui.cls}`}>
-            <ui.Icon className="size-3" aria-hidden="true" />
-            {ui.label}
+          <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_CLS[p.status]}`}>
+            <Icon className="size-3" aria-hidden="true" />
+            {statusText}
           </span>
         </div>
         {host && host.canEdit && <HostMenu p={p} host={host} />}
       </div>
 
       {p.lines.length > 0 && (
-        <ul className="space-y-1 text-sm text-[#6b6770]">
+        <ul className="space-y-1 text-sm text-[#5B6B80]">
           {p.lines.map((l, i) => {
             const drink = findDrink(l.drinkId);
             const extras = l.addonIds.map((id) => findAddon(id)?.label).filter(Boolean);
-            if (l.ownTumbler) extras.push('own tumbler');
+            if (l.ownTumbler) extras.push(t('tumblerTag'));
             return (
               <li key={i} className="flex justify-between gap-2">
                 <span className="min-w-0 break-words">
@@ -130,17 +130,17 @@ function PersonCard({ p, canOrder, busy, onOrder, onNoDrink, host }: CardProps) 
         </ul>
       )}
 
-      <div className="mt-auto flex items-center justify-between border-t border-[#262329]/10 pt-2 text-sm">
-        <span className="text-[#6b6770]">{hasOrder && p.updatedAt ? `Last edited ${timeOf(p.updatedAt)}` : ''}</span>
+      <div className="mt-auto flex items-center justify-between border-t border-[#b9c4d1]/60 pt-2 text-sm">
+        <span className="text-[#5B6B80]">{hasOrder && p.updatedAt ? t('lastEdited', { time: time(p.updatedAt) }) : ''}</span>
         <span className="font-bold tabular-nums">{formatVND(p.subtotal)}</span>
       </div>
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary min-h-[44px] flex-1" disabled={!canOrder || busy} onClick={onOrder}>
-          {hasOrder ? 'Edit order' : 'Order'}
+          {hasOrder ? t('editOrder') : t('order')}
         </button>
         <button type="button" className="btn min-h-[44px] flex-1" disabled={!canOrder || busy || p.status === 'nodrink'} onClick={onNoDrink}>
-          No drink
+          {t('noDrinkBtn')}
         </button>
       </div>
     </motion.article>
@@ -157,19 +157,20 @@ interface BoardProps {
   host?: HostBoardActions;
 }
 
-/** Order board: one card per person. Anyone can order for any person from that person's card. */
+/** Order board: one card per person, in a grid of 1 to 4 columns by width. Anyone can order for anyone. */
 export default function Board({ round, canOrder, busy, onOrder, onNoDrink, host }: BoardProps) {
+  const { t } = useLang();
   return (
     <div className="space-y-4">
-      <div className="rounded-[24px] bg-gradient-to-br from-[#d9443a] to-[#f8928a] p-5 text-white shadow-[0_14px_30px_rgba(217,68,58,0.25)]">
-        <p className="text-sm font-semibold opacity-90">Grand total</p>
+      <div className="rounded-[28px] bg-gradient-to-br from-[#214A75] to-[#3A78B5] p-5 text-white shadow-[0_16px_36px_rgba(33,74,117,0.3)]">
+        <p className="text-sm font-semibold opacity-90">{t('grandTotal')}</p>
         <p className="text-3xl font-extrabold tabular-nums sm:text-4xl" aria-live="polite">
           <CountUp value={round.total} format={formatVND} />
         </p>
-        <p className="mt-1 font-semibold" aria-live="polite">{round.submitted}/11 submitted</p>
+        <p className="mt-1 font-semibold" aria-live="polite">{t('submittedCount', { count: round.submitted })}</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-3 min-[1680px]:grid-cols-4">
         {round.people.map((p) => (
           <PersonCard
             key={p.name}

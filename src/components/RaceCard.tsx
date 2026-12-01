@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Flag, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { PARTICIPANTS } from '../shared/participants';
 import { buildRaceScript, RACERS, type RaceScript } from '../shared/race';
-import { carColorFor, raceNumberFor } from '../shared/animals';
+import { carColorFor, racingNumbers } from '../shared/animals';
 import { formatVND } from '../shared/calc';
 import { eligibleRacers, MIN_RACERS, type RaceOptions } from '../shared/eligibility';
 import type { RoundView, StateResponse } from '../shared/types';
-import { friendlyError, startRace } from '../lib/api';
-import { ErrorBox } from './ui';
+import { startRace } from '../lib/api';
+import { errorText } from '../lib/errors';
+import { useLang } from '../i18n/react';
+import { ErrorBox, Card } from './ui';
 import RaceTrack, { type RaceMode } from './RaceTrack';
 import { CarIcon } from './RaceCar';
 import ChibiHead from './ChibiHead';
@@ -36,6 +38,7 @@ const isTyping = () => {
  * waiting (racer preview on the grid, Start race), playing (once per appearance), finished (podium and ranking).
  */
 export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: Props) {
+  const { t, lang } = useLang();
   const race = round.race;
   const reduce = useReducedMotion();
   const [mode, setMode] = useState<RaceMode>(race ? 'finished' : 'waiting');
@@ -91,14 +94,14 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(false), 6000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setToast(false), 6000);
+    return () => window.clearTimeout(timer);
   }, [toast]);
 
   useEffect(() => {
     if (!celebrate) return;
-    const t = window.setTimeout(() => setCelebrate(false), 3000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setCelebrate(false), 3000);
+    return () => window.clearTimeout(timer);
   }, [celebrate]);
 
   const start = async () => {
@@ -107,7 +110,7 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
     try {
       onStarted(await startRace({ roundId: round.id, deviceId }));
     } catch (e) {
-      setErr(friendlyError(e));
+      setErr(errorText(e, lang));
     } finally {
       setBusy(false);
     }
@@ -131,20 +134,21 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
       : PARKED;
   const payers = race ? race.finishOrder.slice(0, 2) : [];
   const finishedRanking = race ? race.script.lanes : [];
+  const numbers = racingNumbers(finishedRanking.map((l) => l.name));
   const excluded = race ? race.excluded : preview.excluded;
 
   const statusLine =
     mode === 'playing'
-      ? 'Race on!'
+      ? t('raceOn')
       : mode === 'finished'
-        ? 'Finished. The first two to cross pay. Mr. Kim always pays 500.000 VND.'
+        ? t('raceFinishedText')
         : ready
           ? preview.racers.length >= MIN_RACERS
-            ? 'Everyone has submitted. Anyone can start the race.'
-            : `Need at least ${MIN_RACERS} racers`
+            ? t('raceReady')
+            : t('needRacers', { count: MIN_RACERS })
           : missing > 0
-            ? `Waiting for ${missing} more ${missing === 1 ? 'person' : 'people'}`
-            : 'This round is no longer open for a race.';
+            ? t(missing === 1 ? 'waitingOne' : 'waitingMany', { count: missing })
+            : t('raceClosed');
 
   const chip = (label: string, on: boolean, next: RaceOptions) => (
     <button
@@ -153,33 +157,33 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
       aria-pressed={on}
       disabled={optionsLocked || !onSetOptions || busy}
       onClick={() => onSetOptions?.(next)}
-      title={optionsLocked ? 'Locked once the race has started' : onSetOptions ? 'Host: change this option' : undefined}
+      title={optionsLocked ? t('optLocked') : onSetOptions ? t('optHostHint') : undefined}
     >
       {on ? '✓ ' : ''}{label}
     </button>
   );
 
   return (
-    <section ref={cardRef} className="glass scroll-mt-4 space-y-4 p-4 sm:p-5" aria-label="Animal race">
+    <section ref={cardRef} className="glass scroll-mt-24 space-y-4 p-4 sm:p-6" aria-label={t('raceAria')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fdd4d2] text-[#c93a31]" aria-hidden="true">
+          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#EAF4FC] text-[#2B79B5]" aria-hidden="true">
             <Flag className="size-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-xl font-extrabold tracking-tight">Animal <span className="text-[#c93a31]">race</span></p>
-            <p className="text-sm text-[#6b6770]" aria-live="polite">{statusLine}</p>
+            <p className="text-xl font-extrabold tracking-tight">{t('raceTitleA')} <span className="text-[#2B79B5]">{t('raceTitleB')}</span></p>
+            <p className="text-sm text-[#5B6B80]" aria-live="polite">{statusLine}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {mode === 'waiting' && (
             <button type="button" className="btn btn-primary min-h-[44px]" disabled={!canStart || busy} onClick={start}>
-              Start race
+              {t('startRace')}
             </button>
           )}
           {mode === 'finished' && !reduce && (
             <button type="button" className="btn btn-dark min-h-[44px]" onClick={replay}>
-              <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />Replay race
+              <RotateCcw className="mr-2 inline size-4" aria-hidden="true" />{t('replayRace')}
             </button>
           )}
           {!reduce && (
@@ -187,7 +191,7 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
               type="button"
               className="btn min-h-[44px] min-w-[44px] px-3"
               aria-pressed={!muted}
-              aria-label={muted ? 'Turn race sound on' : 'Turn race sound off'}
+              aria-label={muted ? t('soundOn') : t('soundOff')}
               onClick={() => setMuted((m) => !m)}
             >
               {muted ? <VolumeX className="size-5" aria-hidden="true" /> : <Volume2 className="size-5" aria-hidden="true" />}
@@ -196,12 +200,12 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Race options">
-        {chip('Exclude non-drinkers', options.excludeNoDrink, { excludeNoDrink: !options.excludeNoDrink, excludeLastPayers: options.excludeLastPayers })}
-        {chip("Exclude last round's payers", options.excludeLastPayers, { excludeNoDrink: options.excludeNoDrink, excludeLastPayers: !options.excludeLastPayers })}
-        <span className="text-xs text-[#6b6770]">
-          {optionsLocked ? 'Locked: the race has started.' : onSetOptions ? 'Host can change these until the race starts.' : ''}
-          {!race && options.excludeLastPayers && !round.previousPayers ? ' No earlier race yet, so nobody is excluded for that.' : ''}
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('optsAria')}>
+        {chip(t('optNoDrink'), options.excludeNoDrink, { excludeNoDrink: !options.excludeNoDrink, excludeLastPayers: options.excludeLastPayers })}
+        {chip(t('optLastPayers'), options.excludeLastPayers, { excludeNoDrink: options.excludeNoDrink, excludeLastPayers: !options.excludeLastPayers })}
+        <span className="text-xs text-[#5B6B80]">
+          {optionsLocked ? t('optLocked') : onSetOptions ? t('optHostHint') : ''}
+          {!race && options.excludeLastPayers && !round.previousPayers ? ` ${t('optNoEarlier')}` : ''}
         </span>
       </div>
 
@@ -220,16 +224,16 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             {race.script.lanes.slice(0, 2).map((lane, i) => (
-              <div key={lane.name} className="space-y-1 rounded-[20px] bg-[#262329] p-4 text-center text-white">
-                <p className="text-sm text-white/80">{i === 0 ? '1st' : '2nd'}</p>
+              <div key={lane.name} className="space-y-1 rounded-[24px] bg-[#15283D] p-4 text-center text-white shadow-[0_12px_28px_rgba(21,40,61,0.25)]">
+                <p className="text-sm text-white/80">{i === 0 ? t('first') : t('second')}</p>
                 <div className="flex justify-center">
                   <ChibiHead name={lane.name} expression="crying" accent={carColorFor(lane.name)} size={64} />
                 </div>
                 <div className="flex justify-center">
-                  <CarIcon color={carColorFor(lane.name)} number={raceNumberFor(lane.name)} size={44} />
+                  <CarIcon color={carColorFor(lane.name)} number={numbers.get(lane.name) ?? 0} size={44} />
                 </div>
                 <p className="font-bold">{lane.name}</p>
-                <span className="inline-block rounded-full bg-[#d9443a] px-2.5 py-0.5 text-xs font-extrabold text-white">PAYS</span>
+                <span className="inline-block rounded-full bg-[#E8A33D] px-2.5 py-0.5 text-xs font-extrabold text-[#3B2A0B]">{t('pays')}</span>
                 <p className="text-lg font-extrabold tabular-nums">
                   {formatVND(i === 0 ? round.bill.payer1 : round.bill.payer2)}
                 </p>
@@ -237,29 +241,29 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
             ))}
           </div>
 
-          <section aria-label="Final ranking" className="rounded-[20px] bg-white p-3 text-[#262329] sm:p-4">
-            <h3 className="mb-2 text-sm font-bold text-[#262329]">Final ranking</h3>
+          <Card text className="p-3 sm:p-4">
+            <h3 className="mb-2 text-sm font-bold text-[#22344A]">{t('finalRanking')}</h3>
             <ol className="space-y-1">
               {finishedRanking.map((lane, rank) => (
-                <li key={lane.name} className="flex items-center gap-2 text-sm">
-                  <span className="w-6 tabular-nums text-[#6b6770]">{rank + 1}.</span>
+                <motion.li key={lane.name} layout={!reduce} className="flex items-center gap-2 text-sm">
+                  <span className="w-6 tabular-nums text-[#5B6B80]">{rank + 1}.</span>
                   <ChibiHead name={lane.name} expression={payers.includes(lane.name) ? 'crying' : 'happy'} accent={carColorFor(lane.name)} size={30} />
-                  <CarIcon color={carColorFor(lane.name)} number={raceNumberFor(lane.name)} size={28} />
+                  <CarIcon color={carColorFor(lane.name)} number={numbers.get(lane.name) ?? 0} size={28} />
                   <span className="min-w-0 flex-1 truncate font-semibold">{lane.name}</span>
-                  {rank < 2 && <span className="text-xs font-bold text-[#c93a31]">PAYS</span>}
-                </li>
+                  {rank < 2 && <span className="rounded-full bg-[#E8A33D] px-2 py-0.5 text-xs font-extrabold text-[#3B2A0B]">{t('pays')}</span>}
+                </motion.li>
               ))}
             </ol>
             {excluded.length > 0 && (
-              <ul className="mt-3 space-y-1 border-t border-[#262329]/10 pt-3 text-sm text-[#6b6770]">
+              <ul className="mt-3 space-y-1 border-t border-[#b9c4d1]/60 pt-3 text-sm text-[#5B6B80]">
                 {excluded.map((e) => (
                   <li key={e.name}>
-                    {e.name}: {e.reason === 'no_drink' ? 'Not racing (no drink)' : 'Not racing (paid last round)'}
+                    {e.name}: {e.reason === 'no_drink' ? t('notRacingNoDrink') : t('notRacingPaid')}
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </Card>
         </div>
       )}
 
@@ -267,10 +271,10 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
       {toast && createPortal(
         <div
           role="status"
-          className="glass fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 px-4 py-3 text-sm font-semibold"
+          className="glass-bar fixed left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full px-4 py-3 text-sm font-semibold"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}
         >
-          <span>Race started!</span>
+          <span>{t('raceStarted')}</span>
           <button
             type="button"
             className="btn btn-primary min-h-[44px]"
@@ -279,7 +283,7 @@ export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: P
               cardRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
             }}
           >
-            Watch
+            {t('watch')}
           </button>
         </div>,
         document.body,

@@ -1,11 +1,13 @@
 import type { OrderLine, StateResponse } from '../shared/types';
 
+/** An API failure. `message` is the server's English text; `code` (when present) lets the UI translate it. */
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string, public count?: number) {
     super(message);
   }
 }
 
+/** English fallback text (used when no translation is available). */
 export const friendlyError = (e: unknown) =>
   e instanceof ApiError ? e.message : 'Something went wrong. Please try again.';
 
@@ -14,10 +16,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(path, { cache: 'no-store', ...init });
   } catch {
-    throw new ApiError(0, 'Network problem. Check your connection and tap retry.');
+    throw new ApiError(0, 'Network problem. Check your connection and tap retry.', 'NETWORK');
   }
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? 'Something went wrong. Please try again.');
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string; count?: number };
+  if (!res.ok) {
+    throw new ApiError(res.status, data.error ?? 'Something went wrong. Please try again.', data.code, data.count);
+  }
   return data as T;
 }
 

@@ -5,6 +5,10 @@ import { addonPrice, basePrice } from '../shared/pricing';
 import { linePrice, formatVND } from '../shared/calc';
 import { MAX_QTY as MAX_QTY_UI } from '../shared/limits';
 import type { OrderLine, SizeKey } from '../shared/types';
+import { useLang } from '../i18n/react';
+import type { Key } from '../i18n/en';
+
+const CATEGORY_KEY: Record<CategoryId, Key> = { coffee: 'catCoffee', tea: 'catTea', frappe: 'catFrappe' };
 
 interface Props {
   lines: OrderLine[];
@@ -20,15 +24,15 @@ interface Props {
 }
 
 const chipBase =
-  'min-h-[44px] rounded-2xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c93a31]';
-const chipOff = 'border-[#262329]/10 bg-white text-[#262329] hover:bg-[#f4f3f6]';
-const chipOn = 'border-transparent bg-[#262329] text-white';
+  'min-h-[44px] rounded-2xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#66AEDC]';
+const chipOff = 'border-[#b9c4d1]/60 bg-white text-[#22344A] hover:bg-[#EAF4FC]';
+const chipOn = 'border-transparent bg-[#15283D] text-white';
 
-export function lineSummary(line: OrderLine): string {
+export function lineSummary(line: OrderLine, tumblerLabel = 'Own tumbler'): string {
   const drink = findDrink(line.drinkId);
   const addons = line.addonIds.map((id) => findAddon(id)?.label).filter(Boolean);
   const parts = [`${SIZE_LABEL[line.size]}`, ...addons];
-  if (line.ownTumbler) parts.push('Own tumbler');
+  if (line.ownTumbler) parts.push(tumblerLabel);
   return `${drink?.name ?? line.drinkId} · ${parts.join(', ')}`;
 }
 
@@ -36,6 +40,7 @@ export default function OrderEditor({
   lines: initialLines, noDrink: initialNoDrink, overrides, disabled, busy, submitLabel, allowEmpty,
   onChange, onSubmit, extraActions,
 }: Props) {
+  const { t } = useLang();
   const [lines, setLines] = useState<OrderLine[]>(initialLines);
   const [noDrink, setNoDrink] = useState(initialNoDrink);
   const [cat, setCat] = useState<CategoryId>('coffee');
@@ -123,7 +128,7 @@ export default function OrderEditor({
 
   const renderAddonGroup = (title: string, items: Addon[]) => (
     <div>
-      <p className="mb-1 text-sm font-semibold text-[#262329]">{title}</p>
+      <p className="mb-1 text-sm font-semibold text-[#22344A]">{title}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((a) => {
           const on = addonIds.includes(a.id);
@@ -147,40 +152,40 @@ export default function OrderEditor({
   return (
     <div className="space-y-4">
       {/* Current order lines */}
-      <section aria-label="Your drinks" className="space-y-2">
-        {noDrink && <p className="rounded-2xl bg-[#f4f3f6] px-4 py-3 font-semibold">No drink this time</p>}
-        {!noDrink && lines.length === 0 && <p className="text-[#6b6770]">No drinks yet. Pick one below.</p>}
+      <section aria-label={t('yourDrinks')} className="space-y-2">
+        {noDrink && <p className="rounded-2xl bg-[#EAF4FC] px-4 py-3 font-semibold">{t('noDrinkThisTime')}</p>}
+        {!noDrink && lines.length === 0 && <p className="text-[#5B6B80]">{t('noDrinksYet')}</p>}
         {lines.map((l, i) => {
           const b = basePrice(l.drinkId, l.size, overrides) ?? 0;
           const a = l.addonIds.reduce((x, id) => x + (addonPrice(id, overrides) ?? 0), 0);
           const price = linePrice(b, a, l.ownTumbler, l.quantity, TUMBLER_DISCOUNT);
           return (
-            <div key={`${l.drinkId}-${i}`} className="flex items-start gap-2 rounded-2xl bg-[#f4f3f6] p-3">
+            <div key={`${l.drinkId}-${i}`} className="flex items-start gap-2 rounded-2xl bg-[#EAF4FC] p-3">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">{l.quantity}× {lineSummary(l)}</p>
-                <p className="text-sm text-[#6b6770]">{formatVND(price)}</p>
+                <p className="font-semibold">{l.quantity}× {lineSummary(l, t('tumblerTag'))}</p>
+                <p className="text-sm text-[#5B6B80]">{formatVND(price)}</p>
               </div>
-              <button className="btn min-h-[44px] min-w-[44px] px-2" disabled={disabled} aria-label="Edit drink" onClick={() => editLine(i)}>
+              <button className="btn min-h-[44px] min-w-[44px] px-2" disabled={disabled} aria-label={t('editDrinkAria')} onClick={() => editLine(i)}>
                 <Pencil className="size-4" aria-hidden="true" />
               </button>
-              <button className="btn min-h-[44px] min-w-[44px] px-2" disabled={disabled} aria-label="Remove drink" onClick={() => removeLine(i)}>
+              <button className="btn min-h-[44px] min-w-[44px] px-2" disabled={disabled} aria-label={t('removeDrinkAria')} onClick={() => removeLine(i)}>
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>
             </div>
           );
         })}
-        {lines.length > 0 && <p className="text-right font-semibold">Subtotal: {formatVND(orderTotal)}</p>}
+        {lines.length > 0 && <p className="text-right font-semibold">{t('subtotalColon', { price: formatVND(orderTotal) })}</p>}
       </section>
 
       {/* Builder */}
       {!noDrink && !disabled && (
-        <section className="glass space-y-4 p-4" aria-label="Add a drink">
-          <h3 className="font-bold">{editIndex === null ? 'Add a drink' : 'Edit drink'}</h3>
+        <section className="glass-sm space-y-4 p-4" aria-label={t('addDrinkHeading')}>
+          <h3 className="font-bold">{editIndex === null ? t('addDrinkHeading') : t('editDrinkHeading')}</h3>
 
-          <div role="tablist" aria-label="Menu category" className="flex flex-wrap gap-2">
+          <div role="tablist" aria-label={t('categoryAria')} className="flex flex-wrap gap-2">
             {CATEGORIES.map((c) => (
               <button key={c.id} role="tab" aria-selected={cat === c.id} className={`${chipBase} ${cat === c.id ? chipOn : chipOff}`} onClick={() => setCat(c.id)}>
-                {c.label}
+                {t(CATEGORY_KEY[c.id])}
               </button>
             ))}
           </div>
@@ -196,7 +201,7 @@ export default function OrderEditor({
               >
                 <span>{d.name}</span>
                 <span className="shrink-0 text-xs opacity-90">
-                  from {formatVND(Math.min(...Object.values(d.sizes).filter((x): x is number => x !== undefined)))}
+                  {t('fromPrice', { price: formatVND(Math.min(...Object.values(d.sizes).filter((x): x is number => x !== undefined))) })}
                 </span>
               </button>
             ))}
@@ -204,7 +209,7 @@ export default function OrderEditor({
 
           {drink && (
             <div>
-              <p className="mb-1 text-sm font-semibold">Size</p>
+              <p className="mb-1 text-sm font-semibold">{t('sizeLabel')}</p>
               <div className="flex flex-wrap gap-2">
                 {(Object.keys(drink.sizes) as SizeKey[]).map((s) => {
                   const p = basePrice(drink.id, s, overrides) ?? 0;
@@ -220,13 +225,13 @@ export default function OrderEditor({
 
           {drink && size && (
             <div className="space-y-3">
-              <p className="text-sm font-semibold">Customize (optional)</p>
-              {renderAddonGroup('Milk', milkAddons)}
-              {renderAddonGroup('Sweetness', sweetAddons)}
-              {renderAddonGroup('Shots, syrups & toppings', otherAddons)}
+              <p className="text-sm font-semibold">{t('customize')}</p>
+              {renderAddonGroup(t('milk'), milkAddons)}
+              {renderAddonGroup(t('sweetness'), sweetAddons)}
+              {renderAddonGroup(t('shotsSyrups'), otherAddons)}
               <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={tumbler} className={`${chipBase} ${tumbler ? chipOn : chipOff}`} onClick={() => setTumbler((t) => !t)}>
-                  Own tumbler −{formatVND(TUMBLER_DISCOUNT).replace(' VND', '')}
+                  {t('ownTumbler', { amount: formatVND(TUMBLER_DISCOUNT).replace(' VND', '') })}
                 </button>
               </div>
             </div>
@@ -234,12 +239,12 @@ export default function OrderEditor({
 
           {drink && size && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2" role="group" aria-label="Quantity">
-                <button type="button" className="btn min-h-[44px] min-w-[44px]" aria-label="Decrease quantity" disabled={qty <= 1} onClick={() => setQty((q) => q - 1)}>
+              <div className="flex items-center gap-2" role="group" aria-label={t('quantityAria')}>
+                <button type="button" className="btn min-h-[44px] min-w-[44px]" aria-label={t('decreaseQty')} disabled={qty <= 1} onClick={() => setQty((q) => q - 1)}>
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
                 <span className="w-8 text-center text-lg font-bold" aria-live="polite">{qty}</span>
-                <button type="button" className="btn min-h-[44px] min-w-[44px]" aria-label="Increase quantity" disabled={qty >= MAX_QTY_UI} onClick={() => setQty((q) => q + 1)}>
+                <button type="button" className="btn min-h-[44px] min-w-[44px]" aria-label={t('increaseQty')} disabled={qty >= MAX_QTY_UI} onClick={() => setQty((q) => q + 1)}>
                   <Plus className="size-4" aria-hidden="true" />
                 </button>
               </div>
@@ -249,10 +254,10 @@ export default function OrderEditor({
 
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary min-h-[44px] flex-1" disabled={!drink || !size} onClick={commitLine}>
-              {editIndex === null ? 'Add to order' : 'Save drink'}
+              {editIndex === null ? t('addToOrder') : t('saveDrink')}
             </button>
             {editIndex !== null && (
-              <button type="button" className="btn min-h-[44px]" onClick={resetBuilder}>Cancel edit</button>
+              <button type="button" className="btn min-h-[44px]" onClick={resetBuilder}>{t('cancelEdit')}</button>
             )}
           </div>
         </section>
@@ -261,7 +266,7 @@ export default function OrderEditor({
       {!disabled && (
         <button type="button" className={`${chipBase} w-full ${noDrink ? chipOn : chipOff}`} aria-pressed={noDrink} onClick={toggleNoDrink}>
           <Ban className="mr-2 inline size-4" aria-hidden="true" />
-          No drink this time
+          {t('noDrinkThisTime')}
         </button>
       )}
 
@@ -273,10 +278,10 @@ export default function OrderEditor({
         disabled={!canSubmit}
         onClick={() => onSubmit(lines, noDrink)}
       >
-        {busy ? 'Saving…' : submitLabel}
+        {busy ? t('saving') : submitLabel}
       </button>
       {!canSubmit && !disabled && !busy && (
-        <p className="text-center text-sm text-[#6b6770]">Add a drink or choose “No drink this time”.</p>
+        <p className="text-center text-sm text-[#5B6B80]">{t('needDrinkHint')}</p>
       )}
     </div>
   );

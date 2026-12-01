@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Coffee, Lock, Unlock } from 'lucide-react';
-import { Background, ErrorBox, Reveal } from './components/ui';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Background, ErrorBox, Reveal, EASE } from './components/ui';
 import Board from './components/Board';
 import OrderDrawer from './components/OrderDrawer';
 import RaceCard from './components/RaceCard';
 import Receipt from './components/Receipt';
 import SectionNav from './components/SectionNav';
+import LanguageSwitch from './components/LanguageSwitch';
 import { EditPersonDrawer, HistoryDrawer, HostBar, PinDialog, PricesDrawer, type HostAct } from './components/HostPanel';
-import { ApiError, friendlyError, hostAction, startRace, submitOrder } from './lib/api';
+import { ApiError, hostAction, startRace, submitOrder } from './lib/api';
+import { errorText } from './lib/errors';
 import { getDeviceId, saveDraft } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
+import { useLang } from './i18n/react';
 import type { RaceOptions } from './shared/eligibility';
 import type { RoundView } from './shared/types';
 
@@ -37,9 +41,26 @@ type OpenDrawer = { kind: 'edit'; name: string } | { kind: 'prices' } | { kind: 
 
 const isHostPath = () => window.location.pathname.replace(/\/+$/, '') === '/host';
 
+/** A section heading that fades and rises into view once. */
+function SectionTitle({ a, b, id }: { a: string; b: string; id?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.h2
+      id={id}
+      className="mb-3 text-2xl font-extrabold tracking-tight"
+      initial={reduce ? false : { opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.6 }}
+      transition={{ duration: 0.6, ease: EASE }}
+    >
+      {a} <span className="text-[#2B79B5]">{b}</span>
+    </motion.h2>
+  );
+}
+
 export default function App() {
+  const { t, lang } = useLang();
   const [deviceId] = useState(() => getDeviceId());
-  // The person whose order drawer is open (anyone can order for anyone).
   const [orderFor, setOrderFor] = useState<string | null>(null);
   const [orderErr, setOrderErr] = useState<string | null>(null);
   const [orderBusy, setOrderBusy] = useState(false);
@@ -73,7 +94,7 @@ export default function App() {
     const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'] as const;
     events.forEach((ev) => document.addEventListener(ev, touch, { passive: true }));
     const timer = window.setInterval(() => {
-      if (Date.now() - lastActive.current > IDLE_MS) exitHost('Host mode ended after 30 idle minutes.');
+      if (Date.now() - lastActive.current > IDLE_MS) exitHost('idle');
     }, 30_000);
     return () => {
       events.forEach((ev) => document.removeEventListener(ev, touch));
@@ -82,12 +103,13 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pin]);
 
-  function exitHost(message: string | null) {
+  /** Leaving host mode. `reason` 'idle' shows the idle notice; otherwise nothing extra is shown. */
+  function exitHost(reason: 'idle' | 'expired' | null) {
     storePin(null);
     setPin(null);
     setDrawer(null);
     setHostErr(null);
-    setNotice(message);
+    setNotice(reason === 'idle' ? t('msgIdle') : reason === 'expired' ? t('msgPinExpired') : null);
   }
 
   /** Every host action goes through the same endpoint and PIN check as before. */
@@ -101,8 +123,8 @@ export default function App() {
       if (okMsg) setNotice(okMsg);
       return true;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) exitHost('Wrong PIN, or host mode expired. Unlock again.');
-      else setHostErr(friendlyError(e));
+      if (e instanceof ApiError && e.status === 401) exitHost('expired');
+      else setHostErr(errorText(e, lang));
       return false;
     } finally {
       setBusy(false);
@@ -117,9 +139,9 @@ export default function App() {
     setNotice(null);
     try {
       setState(await startRace({ roundId: round.id, deviceId }));
-      setNotice('Race started');
+      setNotice(t('msgRaceStarted'));
     } catch (e) {
-      setHostErr(friendlyError(e));
+      setHostErr(errorText(e, lang));
     } finally {
       setBusy(false);
     }
@@ -128,7 +150,7 @@ export default function App() {
   const setRaceOptions = (o: RaceOptions) => {
     void runHost(
       { action: 'setRaceOptions', excludeNoDrink: o.excludeNoDrink, excludeLastPayers: o.excludeLastPayers },
-      'Race options saved',
+      t('msgOptionsSaved'),
     );
   };
 
@@ -141,61 +163,62 @@ export default function App() {
       const next = await submitOrder({ person: name, deviceId, items: [], noDrink: true, roundId: round.id });
       saveDraft(round.id, name, null);
       setState(next);
-      setNotice(`${name}: no drink saved`);
+      setNotice(t('msgNoDrinkSaved', { name }));
     } catch (e) {
-      setOrderErr(friendlyError(e));
+      setOrderErr(errorText(e, lang));
     } finally {
       setOrderBusy(false);
     }
   };
 
   const pillText = !round
-    ? 'Loading…'
+    ? t('pillLoading')
     : round.race
-      ? 'Race finished'
+      ? t('pillFinished')
       : round.status === 'OPEN'
-        ? 'Ordering open'
+        ? t('pillOpen')
         : round.status === 'LOCKED'
-          ? 'Orders locked'
-          : 'Race finished';
+          ? t('pillLocked')
+          : t('pillFinished');
 
   const line = hostErr ? { kind: 'err' as const, text: hostErr } : notice ? { kind: 'ok' as const, text: notice } : null;
 
   return (
     <>
       <Background />
-      <main className="mx-auto max-w-[1280px] px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+104px)] sm:px-6 md:pb-10">
-        <header className="flex flex-wrap items-center gap-3 pb-5">
-          <div className="grid size-12 place-items-center rounded-2xl bg-[#262329] text-white" aria-hidden="true">
-            <Coffee className="size-6" />
+      <div className="mx-auto w-[min(92vw,1680px)] pb-[calc(env(safe-area-inset-bottom)+104px)] pt-4 md:pb-10">
+        <header className="glass-bar sticky top-3 z-30 mb-5 flex flex-wrap items-center gap-3 rounded-[28px] p-3 sm:p-4">
+          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#214A75] text-white" aria-hidden="true">
+            <Coffee className="size-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              K8 <span className="text-[#c93a31]">Coffee</span> Roulette
+            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
+              {t('titleK8')} <span className="text-[#2B79B5]">{t('titleCoffee')}</span> {t('titleRoulette')}
             </h1>
-            {round && <p className="truncate text-sm text-[#6b6770]">{round.title}</p>}
+            {round && <p className="truncate text-sm text-[#5B6B80]">{round.title}</p>}
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#262329] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
-            <span className="size-2 rounded-full bg-[#f5645a]" aria-hidden="true" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#15283D] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
+            <span className="size-2 rounded-full bg-[#66AEDC]" aria-hidden="true" />
             {pillText}
           </span>
+          <LanguageSwitch />
           <button
             type="button"
             className="btn size-11 min-h-[44px] min-w-[44px] px-0"
-            aria-label={pin ? 'Exit host mode' : 'Enter host mode'}
-            title={pin ? 'Exit host mode' : 'Host mode'}
+            aria-label={pin ? t('hostExit') : t('hostEnter')}
+            title={pin ? t('hostExit') : t('hostTitle')}
             onClick={() => (pin ? exitHost(null) : setPinOpen(true))}
           >
             {pin ? <Unlock className="size-5" aria-hidden="true" /> : <Lock className="size-5" aria-hidden="true" />}
           </button>
         </header>
 
-        {!round && !error && <div className="glass p-5">Loading the current round…</div>}
+        {!round && !error && <div className="glass p-5">{t('loadingRound')}</div>}
         {!round && error && <ErrorBox>{error}</ErrorBox>}
         {round && error && (
           <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-[#8f2a23]">
             <span>{error}</span>
-            <button className="btn min-h-[44px]" onClick={retry}>Retry</button>
+            <button className="btn min-h-[44px]" onClick={retry}>{t('retry')}</button>
           </div>
         )}
 
@@ -203,8 +226,8 @@ export default function App() {
           <>
             {viewId && (
               <div className="glass mb-4 flex flex-wrap items-center justify-between gap-2 p-4">
-                <p className="font-semibold">Past round (read-only): {round.title}</p>
-                <button className="btn min-h-[44px]" onClick={() => setViewId(null)}>Back to current round</button>
+                <p className="font-semibold">{t('pastRound', { title: round.title })}</p>
+                <button className="btn min-h-[44px]" onClick={() => setViewId(null)}>{t('backToCurrent')}</button>
               </div>
             )}
 
@@ -220,16 +243,16 @@ export default function App() {
                   onExit={() => exitHost(null)}
                 />
                 {line && (
-                  <p role={line.kind === 'err' ? 'alert' : 'status'} className={`px-2 text-sm font-semibold ${line.kind === 'err' ? 'text-[#8f2a23]' : 'text-[#6b6770]'}`}>
+                  <p role={line.kind === 'err' ? 'alert' : 'status'} className={`px-2 text-sm font-semibold ${line.kind === 'err' ? 'text-[#8f2a23]' : 'text-[#5B6B80]'}`}>
                     {line.text}
                   </p>
                 )}
               </Reveal>
             )}
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {/* Race: full-width row on top of the dashboard */}
-              <Reveal i={0} id="section-race" className="md:col-span-2 md:col-start-1 md:row-start-1 lg:col-span-3 lg:col-start-1 lg:row-start-1">
+            {/* Layout: race on top; then the order board and the receipt (about 70 / 30 on wide screens). */}
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+              <Reveal i={0} id="section-race" className="md:col-span-2 xl:col-span-2">
                 <RaceCard
                   round={round}
                   deviceId={deviceId}
@@ -238,11 +261,8 @@ export default function App() {
                 />
               </Reveal>
 
-              {/* Order board: two thirds on desktop */}
-              <Reveal i={1} id="section-board" className="md:col-span-2 md:col-start-1 md:row-start-2 lg:col-span-2 lg:col-start-1 lg:row-start-2">
-                <div className="mb-3 flex items-end justify-between gap-2">
-                  <h2 className="text-2xl font-extrabold tracking-tight">Order <span className="text-[#c93a31]">board</span></h2>
-                </div>
+              <Reveal i={1} id="section-board" className="md:col-span-2 xl:col-span-1">
+                <SectionTitle a={t('boardTitleA')} b={t('boardTitleB')} />
                 {orderErr && <ErrorBox>{orderErr}</ErrorBox>}
                 <Board
                   round={round}
@@ -254,24 +274,21 @@ export default function App() {
                     canEdit: round.status !== 'DRAWN',
                     busy,
                     onEdit: (name) => setDrawer({ kind: 'edit', name }),
-                    onNoDrink: (name) => void runHost({ action: 'setOrder', person: name, noDrink: true, items: [] }, `Marked ${name} as no drink`),
-                    onRemove: (name) => void runHost({ action: 'setOrder', person: name, noDrink: false, items: [] }, `Removed ${name}'s order`),
+                    onNoDrink: (name) => void runHost({ action: 'setOrder', person: name, noDrink: true, items: [] }, t('msgMarkedNoDrink', { name })),
+                    onRemove: (name) => void runHost({ action: 'setOrder', person: name, noDrink: false, items: [] }, t('msgRemovedOrder', { name })),
                   } : undefined}
                 />
               </Reveal>
 
-              {/* Receipt: one third on desktop */}
-              <Reveal i={2} id="section-receipt" className="md:col-span-2 md:col-start-1 md:row-start-3 lg:col-span-1 lg:col-start-3 lg:row-start-2">
+              <Reveal i={2} id="section-receipt" className="md:col-span-2 xl:col-span-1 xl:sticky xl:top-28 xl:self-start">
                 <Receipt round={round} />
               </Reveal>
             </div>
           </>
         )}
 
-        <footer className="pt-8 text-center text-xs text-[#6b6770]">
-          Menu prices from Starbucks Vietnam printed menu — verify at store.
-        </footer>
-      </main>
+        <footer className="pt-8 text-center text-xs text-[#5B6B80]">{t('footerPrices')}</footer>
+      </div>
 
       {round && <SectionNav />}
 
@@ -293,7 +310,7 @@ export default function App() {
             setPin(p);
             setState(s);
             setPinOpen(false);
-            setNotice('Host mode on');
+            setNotice(t('msgHostOn'));
             lastActive.current = Date.now();
           }}
           onClose={() => setPinOpen(false)}

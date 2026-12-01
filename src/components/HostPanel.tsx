@@ -1,7 +1,10 @@
 // Host tools, shown inline when host mode is on: header controls, and drawers for prices, history and editing.
 import { useMemo, useState, type FormEvent } from 'react';
 import { Lock, Unlock, RotateCcw, Plus, Trash2, Flag, History as HistoryIcon, Tag, LogOut } from 'lucide-react';
-import { ApiError, friendlyError, hostAction } from '../lib/api';
+import { ApiError, hostAction } from '../lib/api';
+import { errorText } from '../lib/errors';
+import { useLang } from '../i18n/react';
+import type { Key } from '../i18n/en';
 import { editablePrices, type EditablePrice } from '../shared/pricing';
 import { formatVND } from '../shared/calc';
 import { PARTICIPANTS } from '../shared/participants';
@@ -13,6 +16,7 @@ export type HostAct = (body: Record<string, unknown>, okMsg?: string) => Promise
 
 /** PIN prompt. Same server check and rate limit as before. */
 export function PinDialog({ onOk, onClose }: { onOk: (pin: string, state: StateResponse) => void; onClose: () => void }) {
+  const { t, lang } = useLang();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -27,16 +31,16 @@ export function PinDialog({ onOk, onClose }: { onOk: (pin: string, state: StateR
       const s = await hostAction(pin, { action: 'verify' });
       onOk(pin, s);
     } catch (e2) {
-      setErr(e2 instanceof ApiError && e2.status === 401 ? 'Wrong PIN.' : friendlyError(e2));
+      setErr(e2 instanceof ApiError && e2.status === 401 ? t('errWrongPin') : errorText(e2, lang));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal title="Host mode" onClose={onClose}>
+    <Modal title={t('hostTitle')} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <label htmlFor="pin" className="block font-semibold">Enter the host PIN</label>
+        <label htmlFor="pin" className="block font-semibold">{t('pinPrompt')}</label>
         <input
           id="pin"
           type="password"
@@ -47,9 +51,9 @@ export function PinDialog({ onOk, onClose }: { onOk: (pin: string, state: StateR
           onChange={(e) => setValue(e.target.value)}
         />
         {err && <ErrorBox>{err}</ErrorBox>}
-        <p className="text-xs text-[#6b6770]">Host mode ends when this tab closes, after 30 idle minutes, or with “Exit host mode”.</p>
+        <p className="text-xs text-[#5B6B80]">{t('pinHint')}</p>
         <button className="btn btn-primary min-h-[44px] w-full" disabled={busy || !value.trim()}>
-          {busy ? 'Checking…' : 'Unlock host mode'}
+          {busy ? t('pinChecking') : t('pinUnlock')}
         </button>
       </form>
     </Modal>
@@ -66,24 +70,25 @@ export function HostBar({ round, busy, act, startRace, onPrices, onHistory, onEx
   onHistory: () => void;
   onExit: () => void;
 }) {
+  const { t } = useLang();
   const editable = round.current;
   const canStartRace = editable && !round.race && round.status !== 'DRAWN' && round.submitted === PARTICIPANTS.length;
   return (
-    <div className="glass flex flex-wrap items-center gap-2 p-3 sm:p-4" aria-label="Host controls">
-      <span className="mr-1 text-sm font-bold uppercase tracking-wide text-[#c93a31]">Host</span>
+    <div className="glass-bar flex flex-wrap items-center gap-2 rounded-[24px] p-3 sm:p-4" aria-label={t('hostControls')}>
+      <span className="mr-1 text-sm font-bold uppercase tracking-wide text-[#2B79B5]">{t('hostLabel')}</span>
       {editable && round.status === 'OPEN' && (
-        <button className="btn min-h-[44px]" disabled={busy} onClick={() => act({ action: 'lock' }, 'Round locked')}>
-          <Lock className="mr-1 size-4" aria-hidden="true" />Lock orders
+        <button className="btn min-h-[44px]" disabled={busy} onClick={() => act({ action: 'lock' }, t('msgRoundLocked'))}>
+          <Lock className="mr-1 size-4" aria-hidden="true" />{t('lockOrders')}
         </button>
       )}
       {editable && round.status === 'LOCKED' && (
-        <button className="btn min-h-[44px]" disabled={busy} onClick={() => act({ action: 'unlock' }, 'Orders unlocked')}>
-          <Unlock className="mr-1 size-4" aria-hidden="true" />Unlock orders
+        <button className="btn min-h-[44px]" disabled={busy} onClick={() => act({ action: 'unlock' }, t('msgUnlocked'))}>
+          <Unlock className="mr-1 size-4" aria-hidden="true" />{t('unlockOrders')}
         </button>
       )}
       {editable && (
         <button className="btn btn-primary min-h-[44px]" disabled={busy || !canStartRace} onClick={startRace}>
-          <Flag className="mr-1 size-4" aria-hidden="true" />Start race
+          <Flag className="mr-1 size-4" aria-hidden="true" />{t('startRace')}
         </button>
       )}
       {round.race && (
@@ -91,12 +96,10 @@ export function HostBar({ round, busy, act, startRace, onPrices, onHistory, onEx
           className="btn min-h-[44px]"
           disabled={busy}
           onClick={() => {
-            if (window.confirm('Reset the race? The race and the payers will be cleared, and the round goes back to LOCKED so a new race can be started.')) {
-              void act({ action: 'resetRace' }, 'Race reset');
-            }
+            if (window.confirm(t('confirmResetRace'))) void act({ action: 'resetRace' }, t('msgRaceReset'));
           }}
         >
-          <RotateCcw className="mr-1 size-4" aria-hidden="true" />Reset race
+          <RotateCcw className="mr-1 size-4" aria-hidden="true" />{t('confirmResetRaceShort')}
         </button>
       )}
       {editable && (
@@ -104,22 +107,20 @@ export function HostBar({ round, busy, act, startRace, onPrices, onHistory, onEx
           className="btn min-h-[44px]"
           disabled={busy}
           onClick={() => {
-            if (window.confirm('Start a new round? The current round will stay in History (read-only).')) {
-              void act({ action: 'newRound' }, 'New round started');
-            }
+            if (window.confirm(t('confirmNewRound'))) void act({ action: 'newRound' }, t('msgNewRound'));
           }}
         >
-          <Plus className="mr-1 size-4" aria-hidden="true" />New round
+          <Plus className="mr-1 size-4" aria-hidden="true" />{t('newRound')}
         </button>
       )}
       <button className="btn min-h-[44px]" onClick={onPrices}>
-        <Tag className="mr-1 size-4" aria-hidden="true" />Edit prices
+        <Tag className="mr-1 size-4" aria-hidden="true" />{t('editPrices')}
       </button>
       <button className="btn min-h-[44px]" onClick={onHistory}>
-        <HistoryIcon className="mr-1 size-4" aria-hidden="true" />History
+        <HistoryIcon className="mr-1 size-4" aria-hidden="true" />{t('history')}
       </button>
-      <button className="btn min-h-[44px] ml-auto" onClick={onExit}>
-        <LogOut className="mr-1 size-4" aria-hidden="true" />Exit host mode
+      <button className="btn ml-auto min-h-[44px]" onClick={onExit}>
+        <LogOut className="mr-1 size-4" aria-hidden="true" />{t('hostExit')}
       </button>
     </div>
   );
@@ -128,27 +129,28 @@ export function HostBar({ round, busy, act, startRace, onPrices, onHistory, onEx
 export function EditPersonDrawer({ round, name, busy, act, onClose }: {
   round: RoundView; name: string; busy: boolean; act: HostAct; onClose: () => void;
 }) {
+  const { t } = useLang();
   const person = round.people.find((p) => p.name === name)!;
   const initialLines: OrderLine[] = useMemo(() => person.lines.map(({ linePrice: _p, ...l }) => l), [person]);
   return (
-    <Drawer title={`Edit order – ${name}`} onClose={onClose}>
+    <Drawer title={t('editOrderTitle', { name })} onClose={onClose}>
       <OrderEditor
         lines={initialLines}
         noDrink={person.status === 'nodrink'}
         overrides={round.overrides}
         busy={busy}
         allowEmpty
-        submitLabel={`Save for ${name}`}
+        submitLabel={t('saveFor', { name })}
         onSubmit={async (lines, noDrink) => {
-          const ok = await act({ action: 'setOrder', person: name, items: lines, noDrink }, `Saved ${name}`);
+          const ok = await act({ action: 'setOrder', person: name, items: lines, noDrink }, t('msgSaved', { name }));
           if (ok) onClose();
         }}
         extraActions={
           <button type="button" className="btn min-h-[44px] w-full" disabled={busy} onClick={async () => {
-            const ok = await act({ action: 'setOrder', person: name, items: [], noDrink: false }, `Removed ${name}'s order`);
+            const ok = await act({ action: 'setOrder', person: name, items: [], noDrink: false }, t('msgRemovedOrder', { name }));
             if (ok) onClose();
           }}>
-            <Trash2 className="mr-2 inline size-4" aria-hidden="true" />Remove order
+            <Trash2 className="mr-2 inline size-4" aria-hidden="true" />{t('removeOrder')}
           </button>
         }
       />
@@ -159,18 +161,19 @@ export function EditPersonDrawer({ round, name, busy, act, onClose }: {
 export function PricesDrawer({ overrides, disabled, act, onClose }: {
   overrides: Record<string, number>; disabled: boolean; act: HostAct; onClose: () => void;
 }) {
+  const { t } = useLang();
   const [filter, setFilter] = useState('');
   const rows = useMemo(() => editablePrices(), []);
   const shown = rows.filter((r) => r.label.toLowerCase().includes(filter.trim().toLowerCase())).slice(0, 200);
   const overrideCount = Object.keys(overrides).length;
 
   return (
-    <Drawer title={`Edit prices (${overrideCount} changed)`} onClose={onClose}>
+    <Drawer title={t('pricesTitle', { count: overrideCount })} onClose={onClose}>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <input
-            aria-label="Search menu items"
-            placeholder="Search menu item"
+            aria-label={t('searchMenu')}
+            placeholder={t('searchMenu')}
             className="min-h-[44px] min-w-0 flex-1 px-4"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -179,10 +182,10 @@ export function PricesDrawer({ overrides, disabled, act, onClose }: {
             className="btn min-h-[44px]"
             disabled={disabled || overrideCount === 0}
             onClick={() => {
-              if (window.confirm('Reset ALL prices to the official menu?')) void act({ action: 'resetPrices' }, 'Prices reset to official menu');
+              if (window.confirm(t('confirmResetPrices'))) void act({ action: 'resetPrices' }, t('msgPricesReset'));
             }}
           >
-            Reset to official menu
+            {t('resetOfficial')}
           </button>
         </div>
         <div className="space-y-2">
@@ -190,7 +193,7 @@ export function PricesDrawer({ overrides, disabled, act, onClose }: {
             <PriceRow key={row.key} row={row} current={overrides[row.key]} disabled={disabled} act={act} />
           ))}
         </div>
-        <p className="text-xs text-[#6b6770]">Menu prices from Starbucks Vietnam printed menu — verify at store.</p>
+        <p className="text-xs text-[#5B6B80]">{t('footerPrices')}</p>
       </div>
     </Drawer>
   );
@@ -202,6 +205,7 @@ function PriceRow({ row, current, disabled, act }: {
   disabled: boolean;
   act: HostAct;
 }) {
+  const { t } = useLang();
   const effective = current ?? row.defaultPrice;
   const [value, setValue] = useState(String(effective));
   const changed = value !== String(effective);
@@ -210,39 +214,42 @@ function PriceRow({ row, current, disabled, act }: {
     <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2">
       <span className="min-w-[10rem] flex-1 text-sm">{row.label}</span>
       <input
-        aria-label={`Price for ${row.label}`}
+        aria-label={t('priceFor', { label: row.label })}
         inputMode="numeric"
         className="min-h-[44px] w-32 px-3 text-right"
         value={value}
         onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))}
       />
-      <button className="btn min-h-[44px]" disabled={disabled || !changed || !valid} onClick={() => void act({ action: 'setPrice', key: row.key, price: Number(value) }, 'Price saved')}>
-        Save
+      <button className="btn min-h-[44px]" disabled={disabled || !changed || !valid} onClick={() => void act({ action: 'setPrice', key: row.key, price: Number(value) }, t('msgPriceSaved'))}>
+        {t('save')}
       </button>
       {current !== undefined && (
-        <button className="btn min-h-[44px]" disabled={disabled} onClick={() => void act({ action: 'setPrice', key: row.key, price: null }, 'Price reset')}>
-          Reset ({formatVND(row.defaultPrice)})
+        <button className="btn min-h-[44px]" disabled={disabled} onClick={() => void act({ action: 'setPrice', key: row.key, price: null }, t('msgPriceReset'))}>
+          {t('resetPrice', { price: formatVND(row.defaultPrice) })}
         </button>
       )}
     </div>
   );
 }
 
+const STATUS_KEY: Record<string, Key> = { OPEN: 'histOpen', LOCKED: 'histLocked', DRAWN: 'histDrawn' };
+
 export function HistoryDrawer({ state, currentId, onView, onClose }: {
   state: StateResponse; currentId: string; onView: (id: string) => void; onClose: () => void;
 }) {
+  const { t } = useLang();
   return (
-    <Drawer title="History" onClose={onClose}>
+    <Drawer title={t('historyTitle')} onClose={onClose}>
       <ul className="space-y-2">
         {state.history.map((h) => (
           <li key={h.id}>
             <button
-              className={`btn w-full justify-between text-left ${h.id === currentId ? 'bg-[#262329] text-white' : ''}`}
+              className={`btn w-full justify-between text-left ${h.id === currentId ? 'bg-[#15283D] text-white' : ''}`}
               onClick={() => { onView(h.id); onClose(); }}
             >
               <span className="min-w-0 truncate">{h.title}</span>
               <span className="shrink-0 text-sm opacity-80">
-                {h.status}{h.payers ? ` · ${h.payers.join(' & ')}` : ''}
+                {t(STATUS_KEY[h.status] ?? 'histOpen')}{h.payers ? ` · ${h.payers.join(' & ')}` : ''}
               </span>
             </button>
           </li>

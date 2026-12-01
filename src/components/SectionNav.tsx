@@ -1,24 +1,27 @@
-/** Floating pill bar on phones: jumps to each section (plain anchors, same page). Sits above the iPhone home-indicator area. */
+import { useLang } from '../i18n/react';
+
+/** Floating frosted pill bar on phones: jumps to each section (plain anchors, same page). Sits above the iPhone home-indicator area. */
 const ITEMS = [
-  { id: 'section-race', label: 'Race' },
-  { id: 'section-board', label: 'Board' },
-  { id: 'section-receipt', label: 'Receipt' },
+  { id: 'section-race', key: 'navRace' },
+  { id: 'section-board', key: 'navBoard' },
+  { id: 'section-receipt', key: 'navReceipt' },
 ] as const;
 
 export default function SectionNav() {
+  const { t } = useLang();
   return (
     <nav
-      aria-label="Jump to section"
-      className="glass fixed left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 gap-1 rounded-full p-1.5 md:hidden"
+      aria-label={t('jumpToSection')}
+      className="glass-bar fixed left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 gap-1 rounded-full p-1.5 md:hidden"
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
     >
       {ITEMS.map((it) => (
         <a
           key={it.id}
           href={`#${it.id}`}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-sm font-semibold text-[#262329] hover:bg-[#f4f3f6] active:bg-[#fdd4d2]"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full px-3 text-sm font-semibold text-[#15283D] hover:bg-white/80 active:bg-[#D9EAF7]"
         >
-          {it.label}
+          {t(it.key)}
         </a>
       ))}
     </nav>

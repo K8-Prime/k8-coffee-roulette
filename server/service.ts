@@ -8,7 +8,7 @@ import { editablePrices } from '../src/shared/pricing.js';
 import type { StateResponse } from '../src/shared/types.js';
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string, public count?: number) {
     super(message);
   }
 }
@@ -49,9 +49,9 @@ export async function submitOrder(body: unknown): Promise<StateResponse> {
   const current = await getCurrentRound();
   const requestedRound = (body as { roundId?: unknown }).roundId;
   if (requestedRound !== undefined && requestedRound !== current.id) {
-    throw new HttpError(409, 'This round has changed. Reload the page.');
+    throw new HttpError(409, 'This round has changed. Reload the page.', 'ROUND_CHANGED');
   }
-  if (current.status !== 'OPEN') throw new HttpError(409, 'Orders are locked for this round');
+  if (current.status !== 'OPEN') throw new HttpError(409, 'Orders are locked for this round', 'ORDERS_LOCKED');
   await saveOrder({
     roundId: current.id,
     person: parsed.value.person,
@@ -78,7 +78,7 @@ export async function startRace(body: unknown): Promise<StateResponse> {
   const roundId = typeof b.roundId === 'string' ? b.roundId : null;
   const deviceId = typeof b.deviceId === 'string' ? b.deviceId : null;
   const result = await startRaceCore(raceStore, { roundId });
-  if (!result.ok) throw new HttpError(result.status, result.error);
+  if (!result.ok) throw new HttpError(result.status, result.error, result.code, result.count);
   return loadState(deviceId);
 }
 
@@ -107,7 +107,7 @@ export async function runHostAction(input: unknown): Promise<StateResponse> {
       break;
 
     case 'setOrder': {
-      if (current.status === 'DRAWN') throw new HttpError(409, 'Reset the draw before editing orders');
+      if (current.status === 'DRAWN') throw new HttpError(409, 'Reset the draw before editing orders', 'EDIT_LOCKED');
       const overrides = await getOverrides();
       const parsed = validateOrderBody(
         { person: body.person, noDrink: body.noDrink === true, items: body.items ?? [] },
@@ -126,30 +126,30 @@ export async function runHostAction(input: unknown): Promise<StateResponse> {
     }
 
     case 'lock': {
-      if (current.status !== 'OPEN') throw new HttpError(409, 'Round is not open');
+      if (current.status !== 'OPEN') throw new HttpError(409, 'Round is not open', 'ROUND_NOT_OPEN');
       // Snapshot priced lines first; OPEN rounds ignore the snapshot, so a failure here is harmless.
       const overrides = await getOverrides();
       const orders = await getOrders(current.id);
       await saveSnapshot(current.id, buildSnapshots(orders, overrides));
-      if (!(await transition(current.id, 'OPEN', 'LOCKED'))) throw new HttpError(409, 'Round is not open');
+      if (!(await transition(current.id, 'OPEN', 'LOCKED'))) throw new HttpError(409, 'Round is not open', 'ROUND_NOT_OPEN');
       break;
     }
 
     case 'unlock':
-      if (!(await transition(current.id, 'LOCKED', 'OPEN'))) throw new HttpError(409, 'Round is not locked');
+      if (!(await transition(current.id, 'LOCKED', 'OPEN'))) throw new HttpError(409, 'Round is not locked', 'ROUND_NOT_LOCKED');
       break;
 
     case 'resetRace':
-      if (!(await resetRace(current.id))) throw new HttpError(409, 'No race to reset');
+      if (!(await resetRace(current.id))) throw new HttpError(409, 'No race to reset', 'NO_RACE_TO_RESET');
       break;
 
     case 'setRaceOptions': {
       if (typeof body.excludeNoDrink !== 'boolean' || typeof body.excludeLastPayers !== 'boolean') {
-        throw new HttpError(400, 'Race options must be on or off');
+        throw new HttpError(400, 'Race options must be on or off', 'RACE_OPTIONS_INVALID');
       }
       const options: RaceOptions = { excludeNoDrink: body.excludeNoDrink, excludeLastPayers: body.excludeLastPayers };
       const result = await setRaceOptionsCore(raceStore, options);
-      if (!result.ok) throw new HttpError(result.status, result.error);
+      if (!result.ok) throw new HttpError(result.status, result.error, result.code);
       break;
     }
 

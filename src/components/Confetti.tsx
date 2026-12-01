@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 
-const COLORS = ['#2fa38f', '#c8854a', '#1d7a6c', '#e0a96d', '#0f5f5a', '#a86b3c', '#4cc2a8', '#7a4a26', '#3d8f7f', '#d59a5b'];
+const COLORS = ['#214A75', '#66AEDC', '#3A78B5', '#D9EAF7', '#15283D', '#2B79B5', '#E8A33D', '#6FD6A8', '#8E6CEF', '#E07A9A'];
 
 /** Falling confetti. Decorative only (aria-hidden). */
 export default function Confetti({ show }: { show: boolean }) {

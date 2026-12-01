@@ -1,6 +1,6 @@
 // GET /api/state?deviceId=...&roundId=...  (public, polled every 3 s by every browser)
 import { HttpError, loadState } from '../server/service.js';
-import { json, serverError } from '../server/http.js';
+import { errorBody, json, serverError } from '../server/http.js';
 
 export async function GET(request: Request): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<Response> {
     const safeDevice = deviceId && deviceId.length >= 8 && deviceId.length <= 100 ? deviceId : null;
     return json(await loadState(safeDevice, roundId));
   } catch (err) {
-    if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    if (err instanceof HttpError) return json(errorBody(err), err.status);
     return serverError('state', err);
   }
 }

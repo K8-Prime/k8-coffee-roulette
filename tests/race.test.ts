@@ -116,7 +116,7 @@ describe('starting the race', () => {
   it('is rejected when fewer than 11 people have submitted', async () => {
     const { store, state } = fakeStore({ submitted: PARTICIPANTS.slice(0, 10) });
     const result = await startRaceCore(store);
-    expect(result).toEqual({ ok: false, status: 409, error: 'Waiting for 1 more person' });
+    expect(result).toMatchObject({ ok: false, status: 409, error: 'Waiting for 1 more person', code: 'WAITING_PEOPLE', count: 1 });
     expect(state.races).toHaveLength(0);
     expect(state.round.status).toBe('OPEN');
   });
@@ -194,7 +194,7 @@ describe('race options: racers stored with the race', () => {
     const eight = POOL.slice(0, 9); // nine people marked no drink leaves one racer
     const { store, state } = fakeStore({ noDrink: eight });
     const result = await startRaceCore(store);
-    expect(result).toEqual({ ok: false, status: 409, error: 'Need at least 2 racers' });
+    expect(result).toMatchObject({ ok: false, status: 409, error: 'Need at least 2 racers', code: 'NEED_RACERS' });
     expect(state.races).toHaveLength(0);
     expect(state.round.status).toBe('OPEN');
   });
@@ -308,11 +308,11 @@ describe('replay is deterministic', () => {
 
 describe('car colours and numbers', () => {
   it('each racer has a distinct colour and racing number 1–10', async () => {
-    const { carColorFor, raceNumberFor, CAR_COLORS } = await import('../src/shared/animals');
+    const { carColorFor, racingNumbers, CAR_COLORS } = await import('../src/shared/animals');
     const colors = RACERS.map((n) => carColorFor(n));
     expect(new Set(colors).size).toBe(10);
     expect(colors.every((c) => (CAR_COLORS as readonly string[]).includes(c))).toBe(true);
-    expect(RACERS.map((n) => raceNumberFor(n)).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(raceNumberFor(KIM)).toBe(0);
+    expect([...racingNumbers(RACERS).values()].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(racingNumbers(RACERS).has(KIM)).toBe(false);
   });
 });

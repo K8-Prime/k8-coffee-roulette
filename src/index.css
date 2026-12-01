@@ -1,26 +1,28 @@
 @import "tailwindcss";
 
-/* Design tokens: light dashboard theme (reference "Dashboard V29"). */
+/* Design tokens: light glass theme in Daewoo E&C Vina blue. Coral is removed. */
 :root {
-  --bg: #f4f3f6;
-  --ink: #262329;
-  --muted: #6b6770;
-  --coral: #f5645a;
-  --coral-2: #f8928a;
-  /* small coral text: darker for contrast >= 4.5:1 on white */
-  --coral-text: #c93a31;
-  /* primary buttons: white text on this gradient keeps >= 4.5:1 */
-  --coral-btn-a: #d9443a;
-  --coral-btn-b: #e14b41;
-  --pink: #fdd4d2;
-  --charcoal: #262329;
-  --line: rgba(38, 35, 41, 0.1);
+  --bg: #f3f7fb;
+  --navy: #214a75;
+  --navy-2: #3a78b5;
+  --deep: #15283d;
+  --sky: #66aedc;
+  --accent: #2b79b5; /* accent text: >= 4.5:1 on white */
+  --tint: #eaf4fc;
+  --tint-2: #d9eaf7;
+  --ink: #22344a;
+  --muted: #7e8ca0; /* decorative only (borders, icons, large text) */
+  --muted-text: #5b6b80; /* small secondary text: >= 4.5:1 on the page */
+  --line: rgba(185, 196, 209, 0.6);
+  --amber: #e8a33d; /* PAYS badges and payer highlight only */
+  --amber-ink: #3b2a0b;
+  --stamp: #c62828; /* the CONFIRMED stamp is real red ink */
+  --err: #8f2a23;
   color-scheme: light;
 }
 
 html {
   scroll-behavior: smooth;
-  /* room for the iPhone home indicator and notch */
   -webkit-text-size-adjust: 100%;
 }
 
@@ -30,7 +32,7 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Outfit", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Outfit", "Be Vietnam Pro", "Noto Sans KR", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -40,92 +42,178 @@ body {
   min-height: 100vh;
 }
 
-/* Soft coral blobs that drift slowly behind the content. */
-.blob {
+/* ---- Background: slow aurora of soft shapes (radial gradients are cheap, no blur filter) ---- */
+.aurora {
   position: fixed;
-  z-index: -1;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background: var(--bg);
+}
+.aurora-blob {
+  position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.15;
-  background: var(--coral);
+  background: radial-gradient(closest-side, var(--c), transparent);
+  opacity: 0.55;
+  will-change: transform;
+  animation: drift 46s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(6vw, -4vh, 0) scale(1.06); }
+  100% { transform: translate3d(-4vw, 5vh, 0) scale(0.97); }
+}
+html.paused .aurora-blob { animation-play-state: paused; }
+
+/* Very faint grain over the background (2–3 %). */
+.grain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.03;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* ---- Glass (component classes sit in a layer so utilities can override them) ---- */
+@layer components {
+  .glass {
+    position: relative;
+    background: rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+    border-radius: 24px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 32px rgba(21, 40, 61, 0.12);
+  }
+  /* 1 px gradient border: white at top-left fading to white 20 % at bottom-right. */
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.2));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  /* Text-heavy glass: a little more opaque for contrast. */
+  .glass-text { background: rgba(255, 255, 255, 0.55); }
+  /* Small cards: lighter blur (cheaper on phones). */
+  .glass-sm {
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(140%);
+  }
+  /* Header and the mobile pill bar. */
+  .glass-bar {
+    background: rgba(255, 255, 255, 0.6);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+  }
+  .glass-bar::before { display: none; }
+}
+
+/* Solid fallback without backdrop-filter. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-bar { background: rgba(255, 255, 255, 0.92); }
+}
+/* Low-power devices and "reduce transparency" get lighter or no blur. */
+html.low-power .glass,
+html.low-power .glass-bar {
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-bar,
+  .glass-sm {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.92);
+  }
+}
+
+/* Hover sheen: one soft diagonal light sweep (pointer devices only). */
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
   pointer-events: none;
 }
+@media (hover: hover) and (pointer: fine) {
+  .sheen:hover::after { animation: sheen 900ms ease-out 1; }
+  .lift { transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .lift:hover { transform: translateY(-5px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 16px 40px rgba(21, 40, 61, 0.16); }
+}
+@keyframes sheen {
+  to { transform: translateX(120%); }
+}
 
-/* Component classes sit in a layer so Tailwind utilities (e.g. bg-[#262329]) can override them. */
 @layer components {
+  /* Pill buttons. Press scale 0.97 with a springy release. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 240ms ease, background-color 200ms ease;
+  }
+  .btn:hover:not(:disabled) { box-shadow: 0 8px 20px rgba(21, 40, 61, 0.12); }
+  .btn:active:not(:disabled) { transform: scale(0.97); transition-duration: 90ms; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* Frosted white glass card. */
-.glass {
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 24px;
-  box-shadow: 0 10px 30px rgba(38, 35, 41, 0.08);
-}
+  .btn-primary {
+    background: linear-gradient(135deg, var(--navy), var(--navy-2));
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 8px 20px rgba(33, 74, 117, 0.28);
+  }
+  .btn-dark {
+    background: var(--deep);
+    color: #fff;
+    border-color: transparent;
+  }
 
-/* Pill buttons. */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-}
-.btn:hover:not(:disabled) {
-  transform: translateY(-5px);
-  box-shadow: 0 12px 24px rgba(38, 35, 41, 0.12);
-}
-.btn:active:not(:disabled) { transform: scale(0.97); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.btn-primary {
-  background: linear-gradient(135deg, var(--coral-btn-a), var(--coral-btn-b));
-  color: #fff;
-  border-color: transparent;
-  box-shadow: 0 8px 20px rgba(217, 68, 58, 0.25);
-}
-.btn-dark {
-  background: var(--charcoal);
-  color: #fff;
-  border-color: transparent;
-}
-
-/* Filter chips and pills. */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink);
-  font-weight: 600;
-  cursor: pointer;
-}
-.chip[aria-pressed="true"],
-.chip[aria-selected="true"] {
-  background: var(--charcoal);
-  color: #fff;
-  border-color: transparent;
-}
-
+  /* Filter chips and pills. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--ink);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-selected="true"] {
+    background: var(--deep);
+    color: #fff;
+    border-color: transparent;
+  }
 }
 
 button:focus-visible,
 input:focus-visible,
 summary:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--coral-text);
+  outline: 2px solid var(--sky);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(102, 174, 220, 0.35);
 }
 
 input,
@@ -135,11 +223,18 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 16px;
 }
-input::placeholder { color: var(--muted); }
+input::placeholder { color: var(--muted-text); }
+
+/* Receipt fonts: monospace with Vietnamese and Hangul fallbacks. */
+.font-receipt {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, "Be Vietnam Pro", "Noto Sans KR", "Courier New", monospace;
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .blob { display: none; }
+  .aurora-blob { animation: none; }
+  .sheen::after { display: none; }
+  .lift:hover { transform: none; }
   *,
   *::before,
   *::after {
@@ -148,5 +243,4 @@ input::placeholder { color: var(--muted); }
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-  .glass { filter: none; }
 }
