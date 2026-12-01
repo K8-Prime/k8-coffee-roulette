@@ -1,4 +1,5 @@
 import type { RaceScript } from './race.js';
+import type { Excluded, RaceOptions } from './eligibility.js';
 
 export type SizeKey = 'S' | 'T' | 'G' | 'V' | 'SOLO' | 'DOPPIO';
 export type RoundStatus = 'OPEN' | 'LOCKED' | 'DRAWN';
@@ -39,9 +40,13 @@ export interface BillView {
 
 export interface RaceView {
   createdAt: string;
-  /** Full finishing order, index 0 = Payer 1, index 1 = Payer 2. */
+  /** Finishing order of the racers only, index 0 = Payer 1, index 1 = Payer 2. */
   finishOrder: string[];
   script: RaceScript;
+  /** Option values used when the race started. */
+  options: RaceOptions;
+  /** Everyone who did not race, with the reason. */
+  excluded: Excluded[];
 }
 
 export interface RoundView {
@@ -59,6 +64,10 @@ export interface RoundView {
   bill: BillView;
   overrides: Record<string, number>;
   race: RaceView | null;
+  /** Current race options (changeable by the host until the race starts). */
+  raceOptions: RaceOptions;
+  /** Payers of the most recent earlier round with a race result (for the "exclude last payers" option). */
+  previousPayers: [string, string] | null;
 }
 
 export interface StateResponse {

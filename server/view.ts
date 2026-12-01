@@ -4,6 +4,7 @@ import { computeSplit } from '../src/shared/calc.js';
 import type { Overrides } from '../src/shared/pricing.js';
 import type { PersonStatus, PersonView, PricedLine, RoundStatus, RoundView, OrderLine } from '../src/shared/types.js';
 import type { RaceScript } from '../src/shared/race.js';
+import { DEFAULT_RACE_OPTIONS, type Excluded, type RaceOptions } from '../src/shared/eligibility.js';
 import { priceLine } from './validate.js';
 
 export interface RoundRow {
@@ -15,6 +16,9 @@ export interface RoundRow {
   drawn_at: string | null;
   payer1: string | null;
   payer2: string | null;
+  /** Race options (columns added later; missing means the default). */
+  exclude_no_drink?: boolean;
+  exclude_last_payers?: boolean;
 }
 
 export interface OrderRow {
@@ -34,8 +38,15 @@ export interface RaceRow {
   round_id: string;
   finish_order: string[];
   script: RaceScript;
+  options: RaceOptions;
+  excluded: Excluded[];
   created_at: string;
 }
+
+export const roundRaceOptions = (round: RoundRow): RaceOptions => ({
+  excludeNoDrink: round.exclude_no_drink ?? DEFAULT_RACE_OPTIONS.excludeNoDrink,
+  excludeLastPayers: round.exclude_last_payers ?? DEFAULT_RACE_OPTIONS.excludeLastPayers,
+});
 
 export function buildRoundView(
   round: RoundRow,
@@ -44,6 +55,7 @@ export function buildRoundView(
   viewerDeviceId: string | null,
   current: boolean,
   race: RaceRow | null = null,
+  previousPayers: [string, string] | null = null,
 ): RoundView {
   const byPerson = new Map(orders.map((o) => [o.person, o]));
   // After LOCKED, bills use the snapshot stored in items so later price edits do not change them.
@@ -92,6 +104,10 @@ export function buildRoundView(
     total,
     bill: { ...bill, payer1: payers ? bill.payer1 : 0, payer2: payers ? bill.payer2 : 0 },
     overrides,
-    race: race ? { createdAt: race.created_at, finishOrder: race.finish_order, script: race.script } : null,
+    race: race
+      ? { createdAt: race.created_at, finishOrder: race.finish_order, script: race.script, options: race.options, excluded: race.excluded }
+      : null,
+    raceOptions: roundRaceOptions(round),
+    previousPayers,
   };
 }

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Coffee, Lock, Unlock } from 'lucide-react';
 import { Background, ErrorBox, Reveal } from './components/ui';
-import NamePicker from './components/NamePicker';
-import MyOrder from './components/MyOrder';
 import Board from './components/Board';
+import OrderDrawer from './components/OrderDrawer';
 import RaceCard from './components/RaceCard';
 import Receipt from './components/Receipt';
 import SectionNav from './components/SectionNav';
 import { EditPersonDrawer, HistoryDrawer, HostBar, PinDialog, PricesDrawer, type HostAct } from './components/HostPanel';
-import { ApiError, friendlyError, hostAction, startRace } from './lib/api';
-import { getDeviceId, getMyName, setMyName } from './lib/storage';
+import { ApiError, friendlyError, hostAction, startRace, submitOrder } from './lib/api';
+import { getDeviceId, getMyName, saveDraft, setMyName } from './lib/storage';
 import { usePolledState } from './lib/usePolledState';
 import { PARTICIPANTS } from './shared/participants';
+import type { RaceOptions } from './shared/eligibility';
 import type { RoundView } from './shared/types';
 
 const HOST_KEY = 'k8-host-pin';
@@ -40,10 +40,14 @@ const isHostPath = () => window.location.pathname.replace(/\/+$/, '') === '/host
 
 export default function App() {
   const [deviceId] = useState(() => getDeviceId());
+  // This device's name: set once by tapping your own card on the order board.
   const [me, setMe] = useState<string | null>(() => {
     const saved = getMyName();
     return saved && (PARTICIPANTS as readonly string[]).includes(saved) ? saved : null;
   });
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [orderErr, setOrderErr] = useState<string | null>(null);
+  const [orderBusy, setOrderBusy] = useState(false);
   // Past rounds are read-only views selected from History.
   const [viewId, setViewId] = useState<string | null>(null);
   const { state, setState, error, retry } = usePolledState(deviceId, viewId);
@@ -58,6 +62,7 @@ export default function App() {
   const lastActive = useRef(Date.now());
 
   const round: RoundView | null = state?.round ?? null;
+  const viewingCurrent = !!round && round.current;
 
   // /host is no longer a page: it redirects here and opens the PIN prompt.
   useEffect(() => {
@@ -109,7 +114,7 @@ export default function App() {
     }
   };
 
-  /** Start race from the header, same endpoint and rules as the participant button. */
+  /** Start race from the host bar, same endpoint and rules as the participant button. */
   const hostStartRace = async () => {
     if (!round) return;
     setBusy(true);
@@ -125,9 +130,40 @@ export default function App() {
     }
   };
 
-  const choose = (name: string) => {
+  const setRaceOptions = (o: RaceOptions) => {
+    void runHost(
+      { action: 'setRaceOptions', excludeNoDrink: o.excludeNoDrink, excludeLastPayers: o.excludeLastPayers },
+      'Race options saved',
+    );
+  };
+
+  /** Tapping your own card's name on the order board: remember it on this device. */
+  const claim = (name: string) => {
     setMyName(name);
     setMe(name);
+  };
+
+  const changeName = () => {
+    setMyName(null);
+    setMe(null);
+    setOrderOpen(false);
+  };
+
+  /** "No drink" on your own card: saved straight away, same endpoint as the order editor. */
+  const quickNoDrink = async () => {
+    if (!round || !me) return;
+    setOrderBusy(true);
+    setOrderErr(null);
+    try {
+      const next = await submitOrder({ person: me, deviceId, items: [], noDrink: true, roundId: round.id });
+      saveDraft(round.id, me, null);
+      setState(next);
+      setNotice(`${me}: no drink saved`);
+    } catch (e) {
+      setOrderErr(friendlyError(e));
+    } finally {
+      setOrderBusy(false);
+    }
   };
 
   const pillText = !round
@@ -154,7 +190,19 @@ export default function App() {
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               K8 <span className="text-[#c93a31]">Coffee</span> Roulette
             </h1>
-            {round && <p className="truncate text-sm text-[#6b6770]">{round.title}</p>}
+            {round && (
+              <p className="truncate text-sm text-[#6b6770]">
+                {round.title}
+                {me && (
+                  <>
+                    {' · '}Ordering as <strong className="text-[#262329]">{me}</strong>{' · '}
+                    <button type="button" className="font-semibold text-[#c93a31] underline-offset-4 hover:underline" onClick={changeName}>
+                      Not you? Change
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-[#262329] px-4 py-2 text-sm font-semibold text-white" role="status" aria-live="polite">
             <span className="size-2 rounded-full bg-[#f5645a]" aria-hidden="true" />
@@ -209,39 +257,30 @@ export default function App() {
             )}
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {/* Race: full-width row at the top on desktop; its own section on tablet and phone */}
+              {/* Race: full-width row on top of the dashboard */}
               <Reveal i={0} id="section-race" className="md:col-span-2 md:col-start-1 md:row-start-1 lg:col-span-3 lg:col-start-1 lg:row-start-1">
-                <RaceCard round={round} deviceId={deviceId} onStarted={setState} />
+                <RaceCard
+                  round={round}
+                  deviceId={deviceId}
+                  onStarted={setState}
+                  onSetOptions={pin && viewingCurrent ? setRaceOptions : undefined}
+                />
               </Reveal>
 
-              {/* My order: left column on desktop */}
-              <Reveal i={1} id="section-order" className="md:col-start-1 md:row-start-2 lg:col-start-1 lg:row-start-2 lg:row-span-2">
-                {!me ? (
-                  <NamePicker round={round} onPick={choose} />
-                ) : (
-                  <MyOrder
-                    key={`${round.id}:${me}`}
-                    state={state!}
-                    me={me}
-                    deviceId={deviceId}
-                    onSaved={setState}
-                    onChangeName={() => { setMyName(null); setMe(null); }}
-                  />
-                )}
-              </Reveal>
-
-              {/* Receipt: right column on desktop */}
-              <Reveal i={2} id="section-receipt" className="md:col-span-2 md:col-start-1 md:row-start-3 lg:col-span-1 lg:col-start-3 lg:row-start-2">
-                <Receipt round={round} />
-              </Reveal>
-
-              {/* Live board: centre column on desktop */}
-              <Reveal i={3} id="section-board" className="md:col-start-2 md:row-start-2 lg:col-start-2 lg:row-start-2 lg:row-span-2">
+              {/* Order board: two thirds on desktop */}
+              <Reveal i={1} id="section-board" className="md:col-span-2 md:col-start-1 md:row-start-2 lg:col-span-2 lg:col-start-1 lg:row-start-2">
                 <div className="mb-3 flex items-end justify-between gap-2">
-                  <h2 className="text-2xl font-extrabold tracking-tight">Live <span className="text-[#c93a31]">board</span></h2>
+                  <h2 className="text-2xl font-extrabold tracking-tight">Order <span className="text-[#c93a31]">board</span></h2>
                 </div>
+                {orderErr && <ErrorBox>{orderErr}</ErrorBox>}
                 <Board
                   round={round}
+                  me={me}
+                  canOrder={round.status === 'OPEN' && round.current}
+                  busy={orderBusy}
+                  onClaim={claim}
+                  onOrder={() => setOrderOpen(true)}
+                  onNoDrink={quickNoDrink}
                   host={pin && round.current ? {
                     canEdit: round.status !== 'DRAWN',
                     busy,
@@ -250,6 +289,11 @@ export default function App() {
                     onRemove: (name) => void runHost({ action: 'setOrder', person: name, noDrink: false, items: [] }, `Removed ${name}'s order`),
                   } : undefined}
                 />
+              </Reveal>
+
+              {/* Receipt: one third on desktop */}
+              <Reveal i={2} id="section-receipt" className="md:col-span-2 md:col-start-1 md:row-start-3 lg:col-span-1 lg:col-start-3 lg:row-start-2">
+                <Receipt round={round} />
               </Reveal>
             </div>
           </>
@@ -261,6 +305,10 @@ export default function App() {
       </main>
 
       {round && me && <SectionNav />}
+
+      {orderOpen && me && state && round && (
+        <OrderDrawer state={state} me={me} deviceId={deviceId} onSaved={setState} onClose={() => setOrderOpen(false)} />
+      )}
 
       {pinOpen && !pin && (
         <PinDialog
@@ -285,7 +333,6 @@ export default function App() {
       {pin && round && state && drawer?.kind === 'history' && (
         <HistoryDrawer state={state} currentId={round.id} onView={(id) => setViewId(id)} onClose={() => setDrawer(null)} />
       )}
-
     </>
   );
 }

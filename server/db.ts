@@ -3,6 +3,7 @@ import { neon } from '@neondatabase/serverless';
 import { env } from './env.js';
 import type { RoundRow, OrderRow, RaceRow } from './view.js';
 import type { RaceScript } from '../src/shared/race.js';
+import type { Excluded, RaceOptions } from '../src/shared/eligibility.js';
 import type { RaceClaim } from './race.js';
 import type { Overrides } from '../src/shared/pricing.js';
 import type { OrderLine, PricedLine } from '../src/shared/types.js';
@@ -125,8 +126,8 @@ export async function deleteAllOverrides(): Promise<void> {
 const asJson = <T>(value: unknown): T => (typeof value === 'string' ? JSON.parse(value) : value) as T;
 
 export async function getRace(roundId: string): Promise<RaceRow | null> {
-  const rows = (await sql()`select round_id, finish_order, script, created_at from races where round_id = ${roundId}`) as {
-    round_id: string; finish_order: unknown; script: unknown; created_at: unknown;
+  const rows = (await sql()`select round_id, finish_order, script, options, excluded, created_at from races where round_id = ${roundId}`) as {
+    round_id: string; finish_order: unknown; script: unknown; options: unknown; excluded: unknown; created_at: unknown;
   }[];
   const r = rows[0];
   if (!r) return null;
@@ -134,8 +135,28 @@ export async function getRace(roundId: string): Promise<RaceRow | null> {
     round_id: r.round_id,
     finish_order: asJson<string[]>(r.finish_order),
     script: asJson<RaceScript>(r.script),
+    options: asJson<RaceOptions>(r.options),
+    excluded: asJson<Excluded[]>(r.excluded),
     created_at: String(r.created_at),
   };
+}
+
+/** Payers of the most recent round (other than this one) created before it that has a race result. */
+export async function getPreviousPayers(roundId: string, createdAt: string): Promise<[string, string] | null> {
+  const rows = (await sql()`
+    select payer1, payer2 from rounds
+    where payer1 is not null and payer2 is not null and id <> ${roundId} and created_at < ${createdAt}
+    order by created_at desc limit 1`) as { payer1: string; payer2: string }[];
+  return rows[0] ? [rows[0].payer1, rows[0].payer2] : null;
+}
+
+/** Host: changes the race options. Refused (returns false) once the round is DRAWN or a race exists. */
+export async function setRaceOptions(roundId: string, options: RaceOptions): Promise<boolean> {
+  const rows = await sql()`
+    update rounds set exclude_no_drink = ${options.excludeNoDrink}, exclude_last_payers = ${options.excludeLastPayers}
+    where id = ${roundId} and status <> 'DRAWN' and not exists (select 1 from races where round_id = ${roundId})
+    returning id`;
+  return rows.length > 0;
 }
 
 /**
@@ -147,6 +168,8 @@ export async function claimRace(claim: RaceClaim): Promise<boolean> {
   const finish = JSON.stringify(claim.finishOrder);
   const script = JSON.stringify(claim.script);
   const snaps = JSON.stringify(claim.snapshots);
+  const options = JSON.stringify(claim.options);
+  const excluded = JSON.stringify(claim.excluded);
   const rows = await sql()`
     with claimed as (
       update rounds set status = 'DRAWN', locked_at = coalesce(locked_at, now()), drawn_at = now(),
@@ -163,8 +186,8 @@ export async function claimRace(claim: RaceClaim): Promise<boolean> {
       returning o.id
     ),
     ins as (
-      insert into races (round_id, finish_order, script)
-      select id, ${finish}::jsonb, ${script}::jsonb from claimed
+      insert into races (round_id, finish_order, script, options, excluded)
+      select id, ${finish}::jsonb, ${script}::jsonb, ${options}::jsonb, ${excluded}::jsonb from claimed
       returning round_id
     )
     select round_id from ins`;

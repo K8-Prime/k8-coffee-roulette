@@ -1,8 +1,9 @@
 // Use-cases shared by the /api handlers. Keeps handlers thin.
-import { getCurrentRound, getOrders, getOverrides, getRound, getRace, claimRace, resetRace, isUuid, listRounds, saveOrder, saveSnapshot, transition, createRound, defaultTitle, setOverride, deleteOverride, deleteAllOverrides } from './db.js';
+import { getCurrentRound, getOrders, getOverrides, getRound, getRace, claimRace, resetRace, getPreviousPayers, setRaceOptions, isUuid, listRounds, saveOrder, saveSnapshot, transition, createRound, defaultTitle, setOverride, deleteOverride, deleteAllOverrides } from './db.js';
 import { buildRoundView } from './view.js';
 import { validateOrderBody } from './validate.js';
-import { buildSnapshots, startRaceCore, type RaceStore } from './race.js';
+import { buildSnapshots, setRaceOptionsCore, startRaceCore, type RaceStore } from './race.js';
+import type { RaceOptions } from '../src/shared/eligibility.js';
 import { editablePrices } from '../src/shared/pricing.js';
 import type { StateResponse } from '../src/shared/types.js';
 
@@ -21,10 +22,16 @@ export async function loadState(deviceId: string | null, roundId?: string | null
     if (!found) throw new HttpError(404, 'Round not found');
     round = found;
   }
-  const [orders, overrides, rounds, race] = await Promise.all([getOrders(round.id), getOverrides(), listRounds(), getRace(round.id)]);
+  const [orders, overrides, rounds, race, previous] = await Promise.all([
+    getOrders(round.id),
+    getOverrides(),
+    listRounds(),
+    getRace(round.id),
+    getPreviousPayers(round.id, round.created_at),
+  ]);
   return {
     serverTime: new Date().toISOString(),
-    round: buildRoundView(round, orders, overrides, deviceId, round.id === current.id, race),
+    round: buildRoundView(round, orders, overrides, deviceId, round.id === current.id, race, previous),
     history: rounds.map((r) => ({
       id: r.id,
       title: r.title,
@@ -60,6 +67,8 @@ const raceStore: RaceStore = {
   getRace,
   getOrders,
   getOverrides,
+  getPreviousPayers: (round) => getPreviousPayers(round.id, round.created_at),
+  setRaceOptions,
   claimRace,
 };
 
@@ -79,6 +88,7 @@ export type HostAction =
   | { action: 'lock' }
   | { action: 'unlock' }
   | { action: 'resetRace' }
+  | { action: 'setRaceOptions'; excludeNoDrink: boolean; excludeLastPayers: boolean }
   | { action: 'setPrice'; key: string; price: number | null }
   | { action: 'resetPrices' }
   | { action: 'newRound'; title?: string };
@@ -132,6 +142,16 @@ export async function runHostAction(input: unknown): Promise<StateResponse> {
     case 'resetRace':
       if (!(await resetRace(current.id))) throw new HttpError(409, 'No race to reset');
       break;
+
+    case 'setRaceOptions': {
+      if (typeof body.excludeNoDrink !== 'boolean' || typeof body.excludeLastPayers !== 'boolean') {
+        throw new HttpError(400, 'Race options must be on or off');
+      }
+      const options: RaceOptions = { excludeNoDrink: body.excludeNoDrink, excludeLastPayers: body.excludeLastPayers };
+      const result = await setRaceOptionsCore(raceStore, options);
+      if (!result.ok) throw new HttpError(result.status, result.error);
+      break;
+    }
 
     case 'setPrice': {
       if (typeof body.key !== 'string' || !priceKeys.has(body.key)) throw new HttpError(400, 'Unknown price');

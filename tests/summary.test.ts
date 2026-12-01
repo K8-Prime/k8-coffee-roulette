@@ -19,6 +19,8 @@ const roundWith = (total: number, drawn = false): RoundView =>
     bill: { ...computeSplit(total), payer1: 0, payer2: 0 },
     overrides: {},
     race: null,
+    raceOptions: { excludeNoDrink: true, excludeLastPayers: false },
+    previousPayers: null,
   }) as RoundView;
 
 const textOf = (round: RoundView) => buildReceiptText(buildReceipt(round));

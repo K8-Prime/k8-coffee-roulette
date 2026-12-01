@@ -6,6 +6,7 @@ import { PARTICIPANTS } from '../shared/participants';
 import { buildRaceScript, RACERS, type RaceScript } from '../shared/race';
 import { carColorFor, raceNumberFor } from '../shared/animals';
 import { formatVND } from '../shared/calc';
+import { eligibleRacers, MIN_RACERS, type RaceOptions } from '../shared/eligibility';
 import type { RoundView, StateResponse } from '../shared/types';
 import { friendlyError, startRace } from '../lib/api';
 import { ErrorBox } from './ui';
@@ -14,13 +15,15 @@ import { CarIcon } from './RaceCar';
 import ChibiHead from './ChibiHead';
 import Confetti from './Confetti';
 
-/** Parked script for the waiting state: every car sits on the grid. It carries no result. */
+/** Parked script for the waiting state when the racer list is not known yet: every car sits on the grid. */
 const PARKED: RaceScript = buildRaceScript(RACERS, 1);
 
 interface Props {
   round: RoundView;
   deviceId: string;
   onStarted: (state: StateResponse) => void;
+  /** Only in host mode: changes the race options. Undefined for participants (read-only chips). */
+  onSetOptions?: (options: RaceOptions) => void;
 }
 
 const isTyping = () => {
@@ -30,9 +33,9 @@ const isTyping = () => {
 
 /**
  * Inline race card, full width on the dashboard. Three states in the same card:
- * waiting (cars on the grid, Start race), playing (countdown and race, once per appearance), finished (podium and ranking).
+ * waiting (racer preview on the grid, Start race), playing (once per appearance), finished (podium and ranking).
  */
-export default function RaceCard({ round, deviceId, onStarted }: Props) {
+export default function RaceCard({ round, deviceId, onStarted, onSetOptions }: Props) {
   const race = round.race;
   const reduce = useReducedMotion();
   const [mode, setMode] = useState<RaceMode>(race ? 'finished' : 'waiting');
@@ -50,6 +53,13 @@ export default function RaceCard({ round, deviceId, onStarted }: Props) {
 
   const missing = PARTICIPANTS.length - round.submitted;
   const ready = missing === 0 && round.current && round.status !== 'DRAWN';
+
+  // Racer preview before the race: the same rule the server applies when the race starts.
+  const noDrink = round.people.filter((p) => p.status === 'nodrink').map((p) => p.name);
+  const preview = eligibleRacers({ noDrink, lastPayers: round.previousPayers, options: round.raceOptions });
+  const canStart = ready && preview.racers.length >= MIN_RACERS;
+  const options = race ? race.options : round.raceOptions;
+  const optionsLocked = !!race || round.status === 'DRAWN';
 
   const bringIntoView = () => {
     const el = cardRef.current;
@@ -113,9 +123,41 @@ export default function RaceCard({ round, deviceId, onStarted }: Props) {
     setCelebrate(true);
   };
 
-  const script = race?.script ?? PARKED;
+  // The track shows only the racing lanes: the stored racers once the race exists, the preview before it.
+  const script: RaceScript = race
+    ? race.script
+    : preview.racers.length >= MIN_RACERS
+      ? buildRaceScript(preview.racers, 1)
+      : PARKED;
   const payers = race ? race.finishOrder.slice(0, 2) : [];
   const finishedRanking = race ? race.script.lanes : [];
+  const excluded = race ? race.excluded : preview.excluded;
+
+  const statusLine =
+    mode === 'playing'
+      ? 'Race on!'
+      : mode === 'finished'
+        ? 'Finished. The first two to cross pay. Mr. Kim always pays 500.000 VND.'
+        : ready
+          ? preview.racers.length >= MIN_RACERS
+            ? 'Everyone has submitted. Anyone can start the race.'
+            : `Need at least ${MIN_RACERS} racers`
+          : missing > 0
+            ? `Waiting for ${missing} more ${missing === 1 ? 'person' : 'people'}`
+            : 'This round is no longer open for a race.';
+
+  const chip = (label: string, on: boolean, next: RaceOptions) => (
+    <button
+      type="button"
+      className="chip min-h-[44px]"
+      aria-pressed={on}
+      disabled={optionsLocked || !onSetOptions || busy}
+      onClick={() => onSetOptions?.(next)}
+      title={optionsLocked ? 'Locked once the race has started' : onSetOptions ? 'Host: change this option' : undefined}
+    >
+      {on ? '✓ ' : ''}{label}
+    </button>
+  );
 
   return (
     <section ref={cardRef} className="glass scroll-mt-4 space-y-4 p-4 sm:p-5" aria-label="Animal race">
@@ -126,22 +168,12 @@ export default function RaceCard({ round, deviceId, onStarted }: Props) {
           </div>
           <div className="min-w-0">
             <p className="text-xl font-extrabold tracking-tight">Animal <span className="text-[#c93a31]">race</span></p>
-            <p className="text-sm text-[#6b6770]" aria-live="polite">
-              {mode === 'playing'
-                ? 'Race on!'
-                : mode === 'finished'
-                  ? 'Finished. The first two to cross pay. Mr. Kim always pays 500.000 VND.'
-                  : ready
-                    ? 'Everyone has submitted. Anyone can start the race.'
-                    : missing > 0
-                      ? `Waiting for ${missing} more ${missing === 1 ? 'person' : 'people'}`
-                      : 'This round is no longer open for a race.'}
-            </p>
+            <p className="text-sm text-[#6b6770]" aria-live="polite">{statusLine}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {mode === 'waiting' && (
-            <button type="button" className="btn btn-primary min-h-[44px]" disabled={!ready || busy} onClick={start}>
+            <button type="button" className="btn btn-primary min-h-[44px]" disabled={!canStart || busy} onClick={start}>
               Start race
             </button>
           )}
@@ -162,6 +194,15 @@ export default function RaceCard({ round, deviceId, onStarted }: Props) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Race options">
+        {chip('Exclude non-drinkers', options.excludeNoDrink, { excludeNoDrink: !options.excludeNoDrink, excludeLastPayers: options.excludeLastPayers })}
+        {chip("Exclude last round's payers", options.excludeLastPayers, { excludeNoDrink: options.excludeNoDrink, excludeLastPayers: !options.excludeLastPayers })}
+        <span className="text-xs text-[#6b6770]">
+          {optionsLocked ? 'Locked: the race has started.' : onSetOptions ? 'Host can change these until the race starts.' : ''}
+          {!race && options.excludeLastPayers && !round.previousPayers ? ' No earlier race yet, so nobody is excluded for that.' : ''}
+        </span>
       </div>
 
       {err && <ErrorBox>{err}</ErrorBox>}
@@ -209,6 +250,15 @@ export default function RaceCard({ round, deviceId, onStarted }: Props) {
                 </li>
               ))}
             </ol>
+            {excluded.length > 0 && (
+              <ul className="mt-3 space-y-1 border-t border-[#262329]/10 pt-3 text-sm text-[#6b6770]">
+                {excluded.map((e) => (
+                  <li key={e.name}>
+                    {e.name}: {e.reason === 'no_drink' ? 'Not racing (no drink)' : 'Not racing (paid last round)'}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       )}

@@ -1,19 +1,23 @@
 // Race use-cases. Pure logic over an injectable store, so the rules can be tested without a database.
 // The store's claimRace must be atomic (one SQL statement in db.ts): it is the only place a race is created.
 import { PARTICIPANTS } from '../src/shared/participants.js';
-import { RACERS, buildRaceScript, type RaceScript } from '../src/shared/race.js';
+import { buildRaceScript, type RaceScript } from '../src/shared/race.js';
+import { eligibleRacers, MIN_RACERS, type Excluded, type RaceOptions } from '../src/shared/eligibility.js';
 import type { Overrides } from '../src/shared/pricing.js';
 import type { PricedLine } from '../src/shared/types.js';
 import { cryptoRandomInt, shuffle, type RandomInt } from './draw.js';
-import type { OrderRow, RaceRow, RoundRow } from './view.js';
+import { roundRaceOptions, type OrderRow, type RaceRow, type RoundRow } from './view.js';
 import { priceLine } from './validate.js';
 
 export interface RaceClaim {
   roundId: string;
+  /** Finishing order of the racers only. */
   finishOrder: string[];
   script: RaceScript;
   /** Priced lines per person, written as the round's locked snapshot. */
   snapshots: { person: string; items: PricedLine[] }[];
+  options: RaceOptions;
+  excluded: Excluded[];
 }
 
 export interface RaceStore {
@@ -21,6 +25,10 @@ export interface RaceStore {
   getRace(roundId: string): Promise<RaceRow | null>;
   getOrders(roundId: string): Promise<OrderRow[]>;
   getOverrides(): Promise<Overrides>;
+  /** Payers of the most recent earlier round with a race result, or null. */
+  getPreviousPayers(round: RoundRow): Promise<[string, string] | null>;
+  /** Stores new options. False if the round is already DRAWN or has a race. */
+  setRaceOptions(roundId: string, options: RaceOptions): Promise<boolean>;
   /** Atomically: locks the round as DRAWN, stores snapshots and the race. False if a race or a DRAWN state already exists. */
   claimRace(claim: RaceClaim): Promise<boolean>;
 }
@@ -28,6 +36,8 @@ export interface RaceStore {
 export type StartRaceResult =
   | { ok: true; race: RaceRow; created: boolean }
   | { ok: false; status: number; error: string };
+
+export type OptionsResult = { ok: true } | { ok: false; status: number; error: string };
 
 /** Priced snapshot of every non-empty order, so later price edits never change a locked bill. */
 export function buildSnapshots(orders: OrderRow[], overrides: Overrides): RaceClaim['snapshots'] {
@@ -72,14 +82,23 @@ export async function startRaceCore(
     return fail(409, `Waiting for ${missing} more ${missing === 1 ? 'person' : 'people'}`);
   }
 
+  // Racers: the pool, minus the optional exclusions. The server decides this list and stores it with the race.
+  const options = roundRaceOptions(round);
+  const noDrink = orders.filter((o) => o.no_drink).map((o) => o.person);
+  const lastPayers = options.excludeLastPayers ? await store.getPreviousPayers(round) : null;
+  const { racers, excluded } = eligibleRacers({ noDrink, lastPayers, options });
+  if (racers.length < MIN_RACERS) return fail(409, `Need at least ${MIN_RACERS} racers`);
+
   const overrides = await store.getOverrides();
-  const finishOrder = shuffle(RACERS, randomInt);
+  const finishOrder = shuffle(racers, randomInt);
   const seed = randomInt(0x7fffffff);
   const claim: RaceClaim = {
     roundId: round.id,
     finishOrder,
     script: buildRaceScript(finishOrder, seed),
     snapshots: buildSnapshots(orders, overrides),
+    options,
+    excluded,
   };
 
   if (await store.claimRace(claim)) {
@@ -90,4 +109,17 @@ export async function startRaceCore(
   const winner = await store.getRace(round.id);
   if (winner) return { ok: true, race: winner, created: false };
   return fail(409, 'Round changed. Reload the page.');
+}
+
+/** Host: changes the race options. Allowed only before the race starts. */
+export async function setRaceOptionsCore(store: RaceStore, options: RaceOptions): Promise<OptionsResult> {
+  const fail = (status: number, error: string): OptionsResult => ({ ok: false, status, error });
+  const round = await store.getCurrentRound();
+  if (round.status === 'DRAWN' || (await store.getRace(round.id))) {
+    return fail(409, 'The race options are locked once the race has started');
+  }
+  if (!(await store.setRaceOptions(round.id, options))) {
+    return fail(409, 'The race options are locked once the race has started');
+  }
+  return { ok: true };
 }

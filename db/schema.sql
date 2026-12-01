@@ -33,3 +33,11 @@ create table if not exists races (
   script        jsonb not null,
   created_at    timestamptz not null default now()
 );
+
+-- Race options (added with the race options feature; idempotent)
+alter table rounds
+  add column if not exists exclude_no_drink boolean not null default true,
+  add column if not exists exclude_last_payers boolean not null default false;
+alter table races
+  add column if not exists options jsonb not null default '{}'::jsonb,
+  add column if not exists excluded jsonb not null default '[]'::jsonb;

@@ -318,7 +318,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
 
   const laneRows = [...script.lanes].sort((a, b) => RACERS.indexOf(a.name) - RACERS.indexOf(b.name));
   const payerNames = script.lanes.slice(0, 2).map((l) => l.name);
-  const trackH = TOP_PAD + RACERS.length * LANE_H;
+  const trackH = TOP_PAD + script.lanes.length * LANE_H;
   const gold = script.lanes[0]?.name;
   const silver = script.lanes[1]?.name;
   const finished = mode === 'finished';
@@ -381,7 +381,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
           </div>
         ))}
 
-        <div className="absolute w-[3px] bg-white" style={{ left: START_X - 6, top: TOP_PAD, height: RACERS.length * LANE_H }} />
+        <div className="absolute w-[3px] bg-white" style={{ left: START_X - 6, top: TOP_PAD, height: script.lanes.length * LANE_H }} />
 
         {/* checkered finish line in charcoal and white */}
         <div
@@ -390,7 +390,7 @@ export default function RaceTrack({ script, mode, playKey, reduce, muted, onFini
             left: FINISH_X,
             top: TOP_PAD,
             width: 14,
-            height: RACERS.length * LANE_H,
+            height: script.lanes.length * LANE_H,
             backgroundImage: 'repeating-conic-gradient(#262329 0% 25%, #fff 0% 50%)',
             backgroundSize: '14px 14px',
           }}

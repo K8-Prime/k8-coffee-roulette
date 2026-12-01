@@ -45,9 +45,16 @@ export function isPermutation(order: readonly string[], pool: readonly string[] 
   return set.size === pool.length && pool.every((name) => set.has(name));
 }
 
-/** Builds the race script for a finishing order. Pure: same inputs always give the same script. */
+/** A race needs 2 to 10 distinct racers, all of them from the racer pool (never Mr. Kim). */
+export function isValidRacerList(order: readonly string[]): boolean {
+  if (order.length < 2 || order.length > RACERS.length) return false;
+  const set = new Set(order);
+  return set.size === order.length && order.every((name) => RACERS.includes(name));
+}
+
+/** Builds the race script for a finishing order (2–10 racers). Pure: same inputs always give the same script. */
 export function buildRaceScript(order: readonly string[], seed: number): RaceScript {
-  if (!isPermutation(order)) throw new Error('Race order must list every racer exactly once');
+  if (!isValidRacerList(order)) throw new Error('Race order must list 2 to 10 distinct racers from the pool');
   const rng = mulberry32(seed);
   const lanes: RaceLane[] = order.map((name, rank) => ({
     name,
