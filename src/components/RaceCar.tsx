@@ -1,6 +1,6 @@
 // Original side-view race car drawn in SVG, with the racer's animal sitting in the cockpit.
 // Facing right. No external images, no brand or game artwork.
-import { animalFor } from '../shared/animals';
+import ChibiHead, { type Expression } from './ChibiHead';
 
 export interface Puff {
   x: number;
@@ -92,17 +92,25 @@ interface RacerCarProps extends Omit<CarSvgProps, 'width'> {
   /** Vertical bounce (px) and forward lean (deg). Transforms only, so it stays on the compositor. */
   bounce: number;
   lean: number;
+  /** Squash (<1 wide) and stretch: scaleX above 1 when accelerating, below 1 when braking. */
+  scaleX?: number;
+  scaleY?: number;
+  expression: Expression;
+  earAngle?: number;
+  scarfAngle?: number;
 }
 
-/** A racer: name pill above, animal in the cockpit, car body below. */
-export function RacerCar({ name, x, bounce, lean, color, number, wheelAngle, puffs, glow }: RacerCarProps) {
+/** A racer: name pill above, chibi driver in the cockpit, car body below. */
+export function RacerCar({
+  name, x, bounce, lean, scaleX = 1, scaleY = 1, expression, earAngle = 0, scarfAngle = 0, color, number, wheelAngle, puffs, glow,
+}: RacerCarProps) {
   return (
     <div
       className="absolute left-0 top-[2px] will-change-transform"
       style={{
         width: CAR_W,
         height: CAR_BOX_H,
-        transform: `translate3d(${x}px, ${bounce}px, 0) rotate(${lean}deg)`,
+        transform: `translate3d(${x}px, ${bounce}px, 0) rotate(${lean}deg) scale(${scaleX}, ${scaleY})`,
         transformOrigin: '50% 100%',
       }}
     >
@@ -112,10 +120,10 @@ export function RacerCar({ name, x, bounce, lean, color, number, wheelAngle, puf
       >
         {name}
       </span>
-      {/* driver: the lower part sits behind the car body */}
-      <span aria-hidden="true" className="absolute left-1/2 top-[28px] -translate-x-1/2 text-[24px] leading-none">
-        {animalFor(name)}
-      </span>
+      {/* driver: the lower part sits behind the car body (rendered before it) */}
+      <div className="absolute left-[16px] top-[18px]">
+        <ChibiHead name={name} expression={expression} accent={color} size={40} earAngle={earAngle} scarfAngle={scarfAngle} />
+      </div>
       <div className="absolute left-0 top-[34px]">
         <CarSvg color={color} number={number} wheelAngle={wheelAngle} puffs={puffs} glow={glow} />
       </div>
