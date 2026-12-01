@@ -4,7 +4,7 @@
 
 ## Thông tin dự án
 
-- **GitHub repo:** `https://github.com/logan100234-cyber/k8-coffee-roulette` (sẽ cập nhật sau khi tạo repo)
+- **GitHub repo:** `https://github.com/K8-Prime/k8-coffee-roulette` (sẽ cập nhật sau khi tạo repo)
 - **Link công khai (Vercel):** `https://<tên-project>.vercel.app` (sẽ cập nhật sau khi deploy)
 - **Trang host:** `https://<tên-project>.vercel.app/host`
 
